@@ -1,0 +1,522 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.DataProvider
+import com.example.ui.admin.*
+import com.example.ui.auth.LoginScreen
+import com.example.ui.auth.TeacherRegistrationScreen
+import com.example.ui.teacher.*
+import com.example.ui.theme.*
+
+class MainActivity : ComponentActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    setContent {
+      MyApplicationTheme {
+        IqraAppRoot()
+      }
+    }
+  }
+}
+
+enum class UserRole {
+  TEACHER, ADMIN
+}
+
+enum class TeacherTab {
+  HOME, SETORAN, KELOMPOK, SISWA, MATERI
+}
+
+enum class AdminTab {
+  DASHBOARD, GURU, SISWA, PERIODE, LAPORAN, LOG
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IqraAppRoot() {
+  // Authentication & Role State
+  var isLoggedIn by remember { mutableStateOf(false) }
+  var currentRole by remember { mutableStateOf(UserRole.TEACHER) }
+
+  // Teacher navigation state
+  var teacherTab by remember { mutableStateOf(TeacherTab.HOME) }
+  var activeStudentDetailId by remember { mutableStateOf<String?>(null) }
+  var activeReportCardStudentId by remember { mutableStateOf<String?>(null) }
+  var showRegistrationScreen by remember { mutableStateOf(false) }
+
+  // Admin navigation state
+  var adminTab by remember { mutableStateOf(AdminTab.DASHBOARD) }
+  var showPdfPreview by remember { mutableStateOf(false) }
+
+  // Scenario Quick Guide Sheet
+  var showScenarioModal by remember { mutableStateOf(false) }
+
+  // If not logged in and not registering, show LoginScreen
+  if (!isLoggedIn) {
+    if (showRegistrationScreen) {
+      TeacherRegistrationScreen(
+        onRegistrationSuccess = {
+          showRegistrationScreen = false
+        },
+        onSwitchToLogin = {
+          showRegistrationScreen = false
+        }
+      )
+    } else {
+      LoginScreen(
+        onLoginAsTeacher = { teacher ->
+          DataProvider.loggedInTeacher = teacher
+          currentRole = UserRole.TEACHER
+          isLoggedIn = true
+          teacherTab = TeacherTab.HOME
+        },
+        onLoginAsAdmin = {
+          currentRole = UserRole.ADMIN
+          isLoggedIn = true
+          adminTab = AdminTab.DASHBOARD
+        },
+        onNavigateToRegister = {
+          showRegistrationScreen = true
+        }
+      )
+    }
+    return
+  }
+
+  Scaffold(
+    topBar = {
+      Surface(
+        color = AppSurface,
+        shadowElevation = 2.dp,
+        border = BorderStroke(0.5.dp, BorderSubtle)
+      ) {
+        Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            // App Brand with adaptive logo
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              Box(
+                modifier = Modifier
+                  .size(36.dp)
+                  .clip(RoundedCornerShape(9.dp))
+                  .background(Color(0xFF166534)),
+                contentAlignment = Alignment.Center
+              ) {
+                Image(
+                  painter = painterResource(id = R.drawable.iqra_icon_1789912466269),
+                  contentDescription = "Logo IQRAapp",
+                  modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(6.dp)),
+                  contentScale = ContentScale.Fit
+                )
+              }
+              Column {
+                Text(
+                  text = "IQRAapp",
+                  fontSize = 17.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = TextPrimary
+                )
+                Text(
+                  text = if (currentRole == UserRole.TEACHER) "Portal Guru & Tahsin" else "Portal Administrator",
+                  fontSize = 10.sp,
+                  color = TextSecondary
+                )
+              }
+            }
+
+            // Top bar right actions: Role Indicator & Scenario Quick Guide & Logout
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              // Role Badge (Informational only, no admin toggle in teacher screen!)
+              Surface(
+                color = if (currentRole == UserRole.TEACHER) EmeraldLight else Color(0xFFF1F5F9),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, if (currentRole == UserRole.TEACHER) EmeraldBorder else BorderSubtle)
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                  Icon(
+                    if (currentRole == UserRole.TEACHER) Icons.Default.School else Icons.Default.AdminPanelSettings,
+                    contentDescription = null,
+                    tint = if (currentRole == UserRole.TEACHER) IslamicGreenDark else TextPrimary,
+                    modifier = Modifier.size(13.dp)
+                  )
+                  Text(
+                    text = if (currentRole == UserRole.TEACHER) "Guru" else "Admin",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (currentRole == UserRole.TEACHER) IslamicGreenDark else TextPrimary
+                  )
+                }
+              }
+
+              // Scenario Guide icon button
+              IconButton(
+                onClick = { showScenarioModal = true },
+                modifier = Modifier
+                  .size(32.dp)
+                  .background(EmeraldLight, CircleShape)
+                  .testTag("btn_scenario_guide")
+              ) {
+                Icon(
+                  Icons.Default.Tune,
+                  contentDescription = "Skenario Prototype",
+                  tint = IslamicGreenDark,
+                  modifier = Modifier.size(18.dp)
+                )
+              }
+
+              // Logout button in header
+              IconButton(
+                onClick = {
+                  isLoggedIn = false
+                  activeStudentDetailId = null
+                  activeReportCardStudentId = null
+                  showPdfPreview = false
+                },
+                modifier = Modifier
+                  .size(32.dp)
+                  .background(Color(0xFFF1F5F9), CircleShape)
+                  .testTag("btn_header_logout")
+              ) {
+                Icon(
+                  Icons.Default.Logout,
+                  contentDescription = "Keluar / Ganti Akun",
+                  tint = TextSecondary,
+                  modifier = Modifier.size(16.dp)
+                )
+              }
+            }
+          }
+
+          // Admin horizontal sub-tabs (ONLY visible when role is ADMIN!)
+          if (currentRole == UserRole.ADMIN && !showPdfPreview) {
+            ScrollableTabRow(
+              selectedTabIndex = adminTab.ordinal,
+              edgePadding = 12.dp,
+              containerColor = Color.Transparent,
+              contentColor = IslamicGreenPrimary,
+              divider = {}
+            ) {
+              AdminTab.values().forEach { tab ->
+                val isSel = adminTab == tab
+                Tab(
+                  selected = isSel,
+                  onClick = { adminTab = tab },
+                  text = {
+                    Text(
+                      text = when (tab) {
+                        AdminTab.DASHBOARD -> "Dashboard"
+                        AdminTab.GURU -> "Guru (${DataProvider.teachers.count { it.status == com.example.model.TeacherStatus.PENDING }})"
+                        AdminTab.SISWA -> "Siswa"
+                        AdminTab.PERIODE -> "Periode"
+                        AdminTab.LAPORAN -> "Laporan"
+                        AdminTab.LOG -> "Audit Log"
+                      },
+                      fontSize = 12.sp,
+                      fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                    )
+                  }
+                )
+              }
+            }
+          }
+        }
+      }
+    },
+    bottomBar = {
+      if (currentRole == UserRole.TEACHER && !showRegistrationScreen && activeStudentDetailId == null && activeReportCardStudentId == null) {
+        NavigationBar(
+          containerColor = AppSurface,
+          tonalElevation = 6.dp
+        ) {
+          NavigationBarItem(
+            selected = teacherTab == TeacherTab.HOME,
+            onClick = { teacherTab = TeacherTab.HOME },
+            icon = { Icon(Icons.Default.Home, contentDescription = "Beranda") },
+            label = { Text("Beranda", fontSize = 11.sp) },
+            colors = NavigationBarItemDefaults.colors(
+              selectedIconColor = IslamicGreenPrimary,
+              selectedTextColor = IslamicGreenPrimary,
+              indicatorColor = EmeraldLight
+            ),
+            modifier = Modifier.testTag("nav_teacher_home")
+          )
+          NavigationBarItem(
+            selected = teacherTab == TeacherTab.SETORAN,
+            onClick = { teacherTab = TeacherTab.SETORAN },
+            icon = { Icon(Icons.Default.EditCalendar, contentDescription = "Setoran") },
+            label = { Text("Setoran", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+            colors = NavigationBarItemDefaults.colors(
+              selectedIconColor = IslamicGreenPrimary,
+              selectedTextColor = IslamicGreenPrimary,
+              indicatorColor = EmeraldLight
+            ),
+            modifier = Modifier.testTag("nav_teacher_setoran")
+          )
+          NavigationBarItem(
+            selected = teacherTab == TeacherTab.KELOMPOK,
+            onClick = { teacherTab = TeacherTab.KELOMPOK },
+            icon = { Icon(Icons.Default.FolderShared, contentDescription = "Kelompok") },
+            label = { Text("Kelompok", fontSize = 11.sp) },
+            colors = NavigationBarItemDefaults.colors(
+              selectedIconColor = IslamicGreenPrimary,
+              selectedTextColor = IslamicGreenPrimary,
+              indicatorColor = EmeraldLight
+            ),
+            modifier = Modifier.testTag("nav_teacher_kelompok")
+          )
+          NavigationBarItem(
+            selected = teacherTab == TeacherTab.SISWA,
+            onClick = { teacherTab = TeacherTab.SISWA },
+            icon = { Icon(Icons.Default.People, contentDescription = "Siswa") },
+            label = { Text("Siswa", fontSize = 11.sp) },
+            colors = NavigationBarItemDefaults.colors(
+              selectedIconColor = IslamicGreenPrimary,
+              selectedTextColor = IslamicGreenPrimary,
+              indicatorColor = EmeraldLight
+            ),
+            modifier = Modifier.testTag("nav_teacher_siswa")
+          )
+          NavigationBarItem(
+            selected = teacherTab == TeacherTab.MATERI,
+            onClick = { teacherTab = TeacherTab.MATERI },
+            icon = { Icon(Icons.Default.MenuBook, contentDescription = "Materi") },
+            label = { Text("Materi", fontSize = 11.sp) },
+            colors = NavigationBarItemDefaults.colors(
+              selectedIconColor = IslamicGreenPrimary,
+              selectedTextColor = IslamicGreenPrimary,
+              indicatorColor = EmeraldLight
+            ),
+            modifier = Modifier.testTag("nav_teacher_materi")
+          )
+        }
+      }
+    }
+  ) { paddingValues ->
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(paddingValues)
+    ) {
+      if (currentRole == UserRole.TEACHER) {
+        if (showRegistrationScreen) {
+          TeacherRegistrationScreen(
+            onRegistrationSuccess = { showRegistrationScreen = false },
+            onSwitchToLogin = { showRegistrationScreen = false }
+          )
+        } else if (activeReportCardStudentId != null) {
+          TeacherReportCardScreen(
+            studentId = activeReportCardStudentId!!,
+            onBack = { activeReportCardStudentId = null }
+          )
+        } else if (activeStudentDetailId != null) {
+          StudentDetailScreen(
+            studentId = activeStudentDetailId!!,
+            onBack = { activeStudentDetailId = null },
+            onNavigateToReportCard = { activeReportCardStudentId = it }
+          )
+        } else {
+          when (teacherTab) {
+            TeacherTab.HOME -> TeacherHomeScreen(
+              onNavigateToSetoran = { teacherTab = TeacherTab.SETORAN },
+              onNavigateToStudentDetail = { activeStudentDetailId = it },
+              onNavigateToMaterials = { teacherTab = TeacherTab.MATERI },
+              onNavigateToGroups = { teacherTab = TeacherTab.KELOMPOK },
+              onNavigateToStudents = { teacherTab = TeacherTab.SISWA },
+              onLogout = { isLoggedIn = false }
+            )
+            TeacherTab.SETORAN -> SetoranScreen(
+              onNavigateToStudentDetail = { activeStudentDetailId = it },
+              onNavigateToHome = { teacherTab = TeacherTab.HOME }
+            )
+            TeacherTab.KELOMPOK -> KelompokSayaScreen(
+              onNavigateToStudents = { teacherTab = TeacherTab.SISWA }
+            )
+            TeacherTab.SISWA -> SiswaSayaScreen(
+              onNavigateToStudentDetail = { activeStudentDetailId = it },
+              onNavigateToSetoran = { teacherTab = TeacherTab.SETORAN }
+            )
+            TeacherTab.MATERI -> TeacherMaterialScreen()
+          }
+        }
+      } else {
+        // ADMIN ROLE
+        if (showPdfPreview) {
+          PdfReportPreviewScreen(
+            onBack = { showPdfPreview = false }
+          )
+        } else {
+          when (adminTab) {
+            AdminTab.DASHBOARD -> AdminDashboardScreen(
+              onNavigateToTeachers = { adminTab = AdminTab.GURU },
+              onNavigateToStudents = { adminTab = AdminTab.SISWA },
+              onNavigateToPeriods = { adminTab = AdminTab.PERIODE },
+              onNavigateToReports = { adminTab = AdminTab.LAPORAN },
+              onLogout = { isLoggedIn = false }
+            )
+            AdminTab.GURU -> AdminTeacherManagementScreen()
+            AdminTab.SISWA -> AdminStudentManagementScreen()
+            AdminTab.PERIODE -> AdminPeriodManagementScreen()
+            AdminTab.LAPORAN -> AdminReportScreen(
+              onNavigateToPdfPreview = { showPdfPreview = true }
+            )
+            AdminTab.LOG -> AdminAuditLogScreen()
+          }
+        }
+      }
+    }
+  }
+
+  // 9 Required Scenarios Quick Selector Modal
+  if (showScenarioModal) {
+    AlertDialog(
+      onDismissRequest = { showScenarioModal = false },
+      title = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(Icons.Default.Checklist, contentDescription = null, tint = IslamicGreenPrimary)
+          Text("9 Skenario Prototipe", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        }
+      },
+      text = {
+        Column(
+          modifier = Modifier.heightIn(max = 440.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          Text(
+            text = "Pilih alur skenario untuk langsung membuka antarmuka terkait:",
+            fontSize = 12.sp,
+            color = TextSecondary
+          )
+
+          val scenarios = listOf(
+            Triple("1. Registrasi Guru Baru", "Formulir pendaftaran guru dan halaman pending.") {
+              isLoggedIn = false
+              showRegistrationScreen = true
+              showScenarioModal = false
+            },
+            Triple("2. Guru Membuat Kelompok", "Pembuatan kelompok belajar dan alokasi siswa.") {
+              isLoggedIn = true
+              currentRole = UserRole.TEACHER
+              showRegistrationScreen = false
+              activeStudentDetailId = null
+              teacherTab = TeacherTab.KELOMPOK
+              showScenarioModal = false
+            },
+            Triple("3. Alur Cepat Setoran Siswa", "Benchmark UX utama: input cepat tilawah & kehadiran.") {
+              isLoggedIn = true
+              currentRole = UserRole.TEACHER
+              showRegistrationScreen = false
+              activeStudentDetailId = null
+              teacherTab = TeacherTab.SETORAN
+              showScenarioModal = false
+            },
+            Triple("4. Edit Catatan Setoran", "Koreksi rekaman tilawah di riwayat santri.") {
+              isLoggedIn = true
+              currentRole = UserRole.TEACHER
+              showRegistrationScreen = false
+              activeStudentDetailId = "S1"
+              showScenarioModal = false
+            },
+            Triple("5. Pengisian Rapor Santri", "Aspek makhraj, tajwid, kelancaran & catatan.") {
+              isLoggedIn = true
+              currentRole = UserRole.TEACHER
+              showRegistrationScreen = false
+              activeReportCardStudentId = "S1"
+              showScenarioModal = false
+            },
+            Triple("6. Admin Persetujuan Guru", "Approval/penolakan registrasi guru pending.") {
+              isLoggedIn = true
+              currentRole = UserRole.ADMIN
+              adminTab = AdminTab.GURU
+              showScenarioModal = false
+            },
+            Triple("7. Admin Tutup Periode", "Peringatan rapor draft & penutupan semester.") {
+              isLoggedIn = true
+              currentRole = UserRole.ADMIN
+              adminTab = AdminTab.PERIODE
+              showScenarioModal = false
+            },
+            Triple("8. Admin Cetak PDF Laporan", "Preview dokumen resmi siap unduh/cetak.") {
+              isLoggedIn = true
+              currentRole = UserRole.ADMIN
+              adminTab = AdminTab.LAPORAN
+              showPdfPreview = true
+              showScenarioModal = false
+            },
+            Triple("9. Guru Akses Materi", "Katalog modul, video tahsin, dan pedoman resmi.") {
+              isLoggedIn = true
+              currentRole = UserRole.TEACHER
+              showRegistrationScreen = false
+              activeStudentDetailId = null
+              teacherTab = TeacherTab.MATERI
+              showScenarioModal = false
+            }
+          )
+
+          scenarios.forEach { (title, subtitle, action) ->
+            Surface(
+              onClick = action,
+              shape = RoundedCornerShape(8.dp),
+              color = Color(0xFFF8FAF9),
+              border = BorderStroke(1.dp, BorderSubtle),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Column(modifier = Modifier.padding(10.dp)) {
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = IslamicGreenDark)
+                Text(subtitle, fontSize = 11.sp, color = TextSecondary)
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showScenarioModal = false }) {
+          Text("Tutup", fontWeight = FontWeight.Bold)
+        }
+      }
+    )
+  }
+}

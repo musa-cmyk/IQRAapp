@@ -1,0 +1,6 @@
+{
+  "name": "IQRAapp",
+  "description": "Mobile-first web application & design system for monitoring IQRA and Qur'an learning activities in a school environment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
