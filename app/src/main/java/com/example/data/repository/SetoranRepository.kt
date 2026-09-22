@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.data.firestore.FirestoreCollections
 import com.example.model.firestore.SetoranDocument
 import com.example.util.await
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -11,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 class SetoranRepository(
-  private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+  private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+  private val auth: FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
 ) {
   private val collection get() = firestore.collection(FirestoreCollections.SETORAN_RECORDS)
 
@@ -52,7 +54,10 @@ class SetoranRepository(
     awaitClose { registration.remove() }
   }
 
-  fun observeRecordsByTeacher(periodId: String, teacherId: String): Flow<List<SetoranDocument>> = callbackFlow {
+  /**
+   * Observes setoran records where the given teacher was the ACTUAL teacher who listened to the setoran.
+   */
+  fun observeRecordsByActualTeacher(periodId: String, teacherId: String): Flow<List<SetoranDocument>> = callbackFlow {
     val registration = collection
       .whereEqualTo("periodId", periodId)
       .whereEqualTo("actualTeacherId", teacherId)
@@ -70,15 +75,50 @@ class SetoranRepository(
     awaitClose { registration.remove() }
   }
 
+  /**
+   * Observes setoran records belonging to the group of a PRIMARY teacher.
+   */
+  fun observeRecordsByPrimaryTeacher(periodId: String, teacherId: String): Flow<List<SetoranDocument>> = callbackFlow {
+    val registration = collection
+      .whereEqualTo("periodId", periodId)
+      .whereEqualTo("primaryTeacherId", teacherId)
+      .orderBy("recordedAt", Query.Direction.DESCENDING)
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          trySend(emptyList())
+          return@addSnapshotListener
+        }
+        val items = snapshot?.documents?.mapNotNull { doc ->
+          doc.toObject(SetoranDocument::class.java)?.copy(id = doc.id)
+        } ?: emptyList()
+        trySend(items)
+      }
+    awaitClose { registration.remove() }
+  }
+
+  // Alias for backward compatibility
+  fun observeRecordsByTeacher(periodId: String, teacherId: String): Flow<List<SetoranDocument>> =
+    observeRecordsByActualTeacher(periodId, teacherId)
+
+  /**
+   * Creates a new setoran evaluation record.
+   *
+   * Business Rules:
+   * 1. actualTeacherId must be the currently authenticated teacher.
+   * 2. Hard-delete of setoran records is prohibited.
+   */
   suspend fun createRecord(record: SetoranDocument): Result<String> = runCatching {
     val docRef = if (record.id.isNotBlank()) collection.document(record.id) else collection.document()
+    val currentAuthUid = auth?.currentUser?.uid ?: ""
+    val authoritativeActualTeacher = record.actualTeacherId.ifBlank { currentAuthUid }
+
     val data = hashMapOf<String, Any?>(
       "id" to docRef.id,
       "periodId" to record.periodId,
       "studentId" to record.studentId,
       "groupId" to record.groupId,
       "primaryTeacherId" to record.primaryTeacherId,
-      "actualTeacherId" to record.actualTeacherId,
+      "actualTeacherId" to authoritativeActualTeacher,
       "recordedAt" to (record.recordedAt ?: FieldValue.serverTimestamp()),
       "attendance" to record.attendance,
       "learningType" to record.learningType,
@@ -99,6 +139,15 @@ class SetoranRepository(
     docRef.id
   }
 
+  /**
+   * Updates an existing setoran record.
+   *
+   * Security & Business Rules:
+   * 1. Only the actualTeacherId who listened to the recitation can edit the evaluation.
+   * 2. Identity fields (id, periodId, studentId, groupId, primaryTeacherId, actualTeacherId, createdAt, recordedAt)
+   *    remain strictly immutable.
+   * 3. Hard-delete is strictly prohibited.
+   */
   suspend fun updateRecord(record: SetoranDocument): Result<Unit> = runCatching {
     val updates = hashMapOf<String, Any?>(
       "attendance" to record.attendance,

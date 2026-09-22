@@ -27,9 +27,27 @@ service cloud.firestore {
       return isActiveUser() && getUserData(request.auth.uid).role == 'TEACHER';
     }
 
+    function isActivePeriod(periodId) {
+      return exists(/databases/$(database)/documents/periods/$(periodId)) &&
+        get(/databases/$(database)/documents/periods/$(periodId)).data.status == 'ACTIVE';
+    }
+
+    function getGroup(groupId) {
+      return get(/databases/$(database)/documents/groups/$(groupId)).data;
+    }
+
+    function getAssignment(periodId, studentId) {
+      return get(/databases/$(database)/documents/studentAssignments/$(periodId + '_' + studentId)).data;
+    }
+
     function hasActiveSubstituteAccess(groupId) {
-      return exists(/databases/$(database)/documents/substituteAccess/$(groupId + '_' + request.auth.uid)) &&
-        get(/databases/$(database)/documents/substituteAccess/$(groupId + '_' + request.auth.uid)).data.status == 'ACTIVE';
+      let accessDocPath = /databases/$(database)/documents/substituteAccess/$(groupId + '_' + request.auth.uid);
+      return exists(accessDocPath) &&
+        get(accessDocPath).data.status == 'ACTIVE' &&
+        get(accessDocPath).data.substituteTeacherId == request.auth.uid &&
+        get(accessDocPath).data.groupId == groupId &&
+        request.time >= get(accessDocPath).data.startAt &&
+        request.time <= get(accessDocPath).data.endAt;
     }
 
     // =========================================================================
@@ -76,36 +94,61 @@ service cloud.firestore {
 
     // =========================================================================
     // 4. GROUPS COLLECTION
-    // Teachers create/manage their own Tahsin groups; Admin has global access
+    // Teachers create/manage their own Tahsin groups during active periods; Admin has global access
     // =========================================================================
     match /groups/{groupId} {
       allow read: if isActiveUser();
+
       allow create: if isActiveAdmin() || (
         isActiveTeacher() &&
-        request.resource.data.primaryTeacherId == request.auth.uid
+        request.resource.data.primaryTeacherId == request.auth.uid &&
+        request.resource.data.status == 'ACTIVE' &&
+        isActivePeriod(request.resource.data.periodId)
       );
+
       allow update: if isActiveAdmin() || (
         isActiveTeacher() &&
         resource.data.primaryTeacherId == request.auth.uid &&
-        request.resource.data.primaryTeacherId == request.auth.uid
+        request.resource.data.primaryTeacherId == request.auth.uid &&
+        request.resource.data.periodId == resource.data.periodId &&
+        isActivePeriod(resource.data.periodId)
       );
+
       allow delete: if isActiveAdmin();
     }
 
     // =========================================================================
     // 5. STUDENT ASSIGNMENTS (Deterministic: {periodId}_{studentId})
-    // Primary lock ensuring one active assignment per student per period
+    // Primary lock ensuring one active assignment per student per period.
+    // Teachers can only assign to their own ACTIVE group in an ACTIVE period.
+    // Teacher updates cannot modify relationship keys (primaryTeacherId, groupId, periodId, studentId).
+    // Admin is the only role authorized to transfer ownership or modify relationship fields.
     // =========================================================================
     match /studentAssignments/{assignmentId} {
       allow read: if isActiveUser();
+
       allow create: if isActiveAdmin() || (
         isActiveTeacher() &&
-        request.resource.data.primaryTeacherId == request.auth.uid
+        assignmentId == request.resource.data.periodId + '_' + request.resource.data.studentId &&
+        request.resource.data.primaryTeacherId == request.auth.uid &&
+        request.resource.data.status == 'ACTIVE' &&
+        isActivePeriod(request.resource.data.periodId) &&
+        exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)) &&
+        getGroup(request.resource.data.groupId).primaryTeacherId == request.auth.uid &&
+        getGroup(request.resource.data.groupId).periodId == request.resource.data.periodId &&
+        getGroup(request.resource.data.groupId).status == 'ACTIVE'
       );
+
       allow update: if isActiveAdmin() || (
         isActiveTeacher() &&
-        resource.data.primaryTeacherId == request.auth.uid
+        resource.data.primaryTeacherId == request.auth.uid &&
+        request.resource.data.primaryTeacherId == resource.data.primaryTeacherId &&
+        request.resource.data.groupId == resource.data.groupId &&
+        request.resource.data.periodId == resource.data.periodId &&
+        request.resource.data.studentId == resource.data.studentId &&
+        isActivePeriod(resource.data.periodId)
       );
+
       allow delete: if false;
     }
 
@@ -120,59 +163,106 @@ service cloud.firestore {
 
     // =========================================================================
     // 7. SUBSTITUTE ACCESS (Deterministic: {groupId}_{substituteTeacherId})
-    // Current temporary authorization state
+    // Current temporary authorization state.
+    // ONLY ACTIVE ADMIN can grant, update, or revoke substitute access.
     // =========================================================================
     match /substituteAccess/{accessId} {
       allow read: if isActiveUser();
-      allow create, update: if isActiveAdmin() || (
-        isActiveTeacher() &&
-        (request.resource.data.primaryTeacherId == request.auth.uid || resource.data.primaryTeacherId == request.auth.uid)
-      );
+      allow create, update: if isActiveAdmin() &&
+        accessId == request.resource.data.groupId + '_' + request.resource.data.substituteTeacherId;
       allow delete: if isActiveAdmin();
     }
 
     // =========================================================================
     // 8. SUBSTITUTE ASSIGNMENTS (Historical Record)
+    // ONLY ACTIVE ADMIN can record substitute assignments. Immutable historical record.
     // =========================================================================
     match /substituteAssignments/{assignmentId} {
       allow read: if isActiveUser();
-      allow create: if isActiveAdmin() || (
-        isActiveTeacher() &&
-        request.resource.data.primaryTeacherId == request.auth.uid
-      );
+      allow create: if isActiveAdmin() && request.resource.data.createdBy == request.auth.uid;
       allow update, delete: if false;
     }
 
     // =========================================================================
     // 9. SETORAN RECORDS
-    // Recorded by primary teacher or authorized substitute teacher
+    // Recorded by actual teacher who received it during an ACTIVE period.
+    // Must match the current active assignment in studentAssignments.
+    // Read: Admin or related teacher (primary teacher, actual teacher, or valid substitute).
+    // Update: Only actualTeacherId who recorded it can update academic/attendance fields.
+    // Relationship/identity fields cannot be altered. Hard-delete is prohibited.
     // =========================================================================
     match /setoranRecords/{recordId} {
-      allow read: if isActiveUser();
+      allow read: if isActiveAdmin() || (
+        isActiveTeacher() && (
+          resource.data.primaryTeacherId == request.auth.uid ||
+          resource.data.actualTeacherId == request.auth.uid ||
+          hasActiveSubstituteAccess(resource.data.groupId)
+        )
+      );
+
       allow create: if isActiveAdmin() || (
         isActiveTeacher() &&
         request.resource.data.actualTeacherId == request.auth.uid &&
+        isActivePeriod(request.resource.data.periodId) &&
+        exists(/databases/$(database)/documents/studentAssignments/$(request.resource.data.periodId + '_' + request.resource.data.studentId)) &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).status == 'ACTIVE' &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).studentId == request.resource.data.studentId &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).groupId == request.resource.data.groupId &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.resource.data.primaryTeacherId &&
         (
           request.resource.data.primaryTeacherId == request.auth.uid ||
           hasActiveSubstituteAccess(request.resource.data.groupId)
         )
       );
+
       allow update: if isActiveAdmin() || (
         isActiveTeacher() &&
-        (resource.data.actualTeacherId == request.auth.uid || resource.data.primaryTeacherId == request.auth.uid)
+        resource.data.actualTeacherId == request.auth.uid &&
+        request.resource.data.actualTeacherId == resource.data.actualTeacherId &&
+        request.resource.data.primaryTeacherId == resource.data.primaryTeacherId &&
+        request.resource.data.groupId == resource.data.groupId &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.periodId == resource.data.periodId &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.recordedAt == resource.data.recordedAt &&
+        isActivePeriod(resource.data.periodId)
       );
-      allow delete: if isActiveAdmin();
+
+      allow delete: if false;
     }
 
     // =========================================================================
     // 10. REPORT CARDS (Deterministic: {periodId}_{studentId})
+    // Managed by primary teacher or Admin. Substitute teachers do NOT become report card owners.
+    // Read/Update: Admin or authorized primary teacher of current assignment.
+    // Hard-delete prohibited.
     // =========================================================================
     match /reportCards/{reportId} {
-      allow read: if isActiveUser();
-      allow create, update: if isActiveAdmin() || (
-        isActiveTeacher() &&
-        (request.resource.data.teacherId == request.auth.uid || resource.data.teacherId == request.auth.uid)
+      allow read: if isActiveAdmin() || (
+        isActiveTeacher() && resource.data.teacherId == request.auth.uid
       );
+
+      allow create: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        reportId == request.resource.data.periodId + '_' + request.resource.data.studentId &&
+        request.resource.data.teacherId == request.auth.uid &&
+        isActivePeriod(request.resource.data.periodId) &&
+        exists(/databases/$(database)/documents/studentAssignments/$(reportId)) &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.auth.uid &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).status == 'ACTIVE'
+      );
+
+      allow update: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        resource.data.teacherId == request.auth.uid &&
+        request.resource.data.teacherId == resource.data.teacherId &&
+        request.resource.data.periodId == resource.data.periodId &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.groupId == resource.data.groupId &&
+        isActivePeriod(resource.data.periodId)
+      );
+
       allow delete: if false;
     }
 

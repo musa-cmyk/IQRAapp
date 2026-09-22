@@ -4,6 +4,7 @@ import com.example.data.firestore.FirestoreCollections
 import com.example.model.firestore.ReportCardDocStatus
 import com.example.model.firestore.ReportCardDocument
 import com.example.util.await
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -12,7 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 class ReportCardRepository(
-  private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+  private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+  private val auth: FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
 ) {
   private val collection get() = firestore.collection(FirestoreCollections.REPORT_CARDS)
 
@@ -70,14 +72,25 @@ class ReportCardRepository(
     awaitClose { registration.remove() }
   }
 
+  /**
+   * Saves or updates a student report card.
+   *
+   * Business Rules:
+   * 1. Canonical ID: "{periodId}_{studentId}".
+   * 2. Authoritative teacher is the primary teacher assigned to the student.
+   * 3. Hard-delete is strictly prohibited.
+   */
   suspend fun saveReportCard(reportCard: ReportCardDocument): Result<Unit> = runCatching {
     val docId = ReportCardDocument.buildId(reportCard.periodId, reportCard.studentId)
+    val currentAuthUid = auth?.currentUser?.uid ?: ""
+    val authoritativeTeacher = reportCard.teacherId.ifBlank { currentAuthUid }
+
     val data = hashMapOf<String, Any?>(
       "id" to docId,
       "periodId" to reportCard.periodId,
       "studentId" to reportCard.studentId,
       "groupId" to reportCard.groupId,
-      "teacherId" to reportCard.teacherId,
+      "teacherId" to authoritativeTeacher,
       "studentNameSnapshot" to reportCard.studentNameSnapshot,
       "classNameSnapshot" to reportCard.classNameSnapshot,
       "groupNameSnapshot" to reportCard.groupNameSnapshot,

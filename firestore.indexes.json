@@ -91,6 +91,24 @@
       ]
     },
     {
+      "collectionGroup": "setoranRecords",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "periodId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "primaryTeacherId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "recordedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "reportCards",
       "queryScope": "COLLECTION",
       "fields": [
