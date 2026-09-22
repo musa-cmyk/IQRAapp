@@ -6,6 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.model.*
 
+/**
+ * TRANSITIONAL PROTOTYPE DATA ONLY (BATCH 1 / EARLY UI PROTOTYPE)
+ *
+ * ATTENTION:
+ * - This object contains in-memory mock/demo state used strictly by transitional Compose screens.
+ * - DO NOT seed production Firestore with this demo data.
+ * - DO NOT add new production features to this class.
+ * - Production repositories under com.example.data.repository are authoritative for Cloud Firestore.
+ * - Existing screens will be migrated to the production repository layer incrementally in Batch 2B+.
+ */
 object DataProvider {
   // Active Period
   var currentPeriod by mutableStateOf(

@@ -2,7 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -11,32 +13,37 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(userId)).data;
     }
 
-    function isActiveAdmin() {
+    function isActiveUser() {
       return isAuthenticated() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        getUserData(request.auth.uid).role == 'ADMIN' &&
         getUserData(request.auth.uid).status == 'ACTIVE';
     }
 
+    function isActiveAdmin() {
+      return isActiveUser() && getUserData(request.auth.uid).role == 'ADMIN';
+    }
+
+    function isActiveTeacher() {
+      return isActiveUser() && getUserData(request.auth.uid).role == 'TEACHER';
+    }
+
+    function hasActiveSubstituteAccess(groupId) {
+      return exists(/databases/$(database)/documents/substituteAccess/$(groupId + '_' + request.auth.uid)) &&
+        get(/databases/$(database)/documents/substituteAccess/$(groupId + '_' + request.auth.uid)).data.status == 'ACTIVE';
+    }
+
+    // =========================================================================
+    // 1. USERS COLLECTION (Batch 1 Preserved)
+    // =========================================================================
     match /users/{userId} {
-      // Allow read if user is accessing their own profile or if the requester is an active Admin
       allow read: if isAuthenticated() && (request.auth.uid == userId || isActiveAdmin());
 
-      // New teacher registration:
-      // 1. Can only create own document (request.auth.uid == userId)
-      // 2. Must strictly set role == 'TEACHER'
-      // 3. Must strictly set status == 'PENDING'
-      // 4. Cannot register as ADMIN or ACTIVE
       allow create: if isAuthenticated() &&
         request.auth.uid == userId &&
         request.resource.data.uid == userId &&
         request.resource.data.role == 'TEACHER' &&
         request.resource.data.status == 'PENDING';
 
-      // Update rules:
-      // 1. Active Admin can update status, role, and details of any user
-      // 2. Regular teacher can only update their own non-sensitive profile fields
-      //    and MUST NOT change role or status (no self-promotion)
       allow update: if isAuthenticated() && (
         isActiveAdmin() ||
         (
@@ -46,8 +53,144 @@ service cloud.firestore {
         )
       );
 
-      // Hard deletion is prohibited to preserve historical identity and audit trails
       allow delete: if false;
+    }
+
+    // =========================================================================
+    // 2. PERIODS COLLECTION
+    // =========================================================================
+    match /periods/{periodId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isActiveAdmin();
+    }
+
+    // =========================================================================
+    // 3. STUDENTS COLLECTION
+    // Master student directory managed by Admin; read-only for active teachers
+    // =========================================================================
+    match /students/{studentId} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveAdmin();
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 4. GROUPS COLLECTION
+    // Teachers create/manage their own Tahsin groups; Admin has global access
+    // =========================================================================
+    match /groups/{groupId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        request.resource.data.primaryTeacherId == request.auth.uid
+      );
+      allow update: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        resource.data.primaryTeacherId == request.auth.uid &&
+        request.resource.data.primaryTeacherId == request.auth.uid
+      );
+      allow delete: if isActiveAdmin();
+    }
+
+    // =========================================================================
+    // 5. STUDENT ASSIGNMENTS (Deterministic: {periodId}_{studentId})
+    // Primary lock ensuring one active assignment per student per period
+    // =========================================================================
+    match /studentAssignments/{assignmentId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        request.resource.data.primaryTeacherId == request.auth.uid
+      );
+      allow update: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        resource.data.primaryTeacherId == request.auth.uid
+      );
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 6. STUDENT ASSIGNMENT HISTORY (Immutable Audit)
+    // =========================================================================
+    match /studentAssignmentHistory/{historyId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser() && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // 7. SUBSTITUTE ACCESS (Deterministic: {groupId}_{substituteTeacherId})
+    // Current temporary authorization state
+    // =========================================================================
+    match /substituteAccess/{accessId} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        (request.resource.data.primaryTeacherId == request.auth.uid || resource.data.primaryTeacherId == request.auth.uid)
+      );
+      allow delete: if isActiveAdmin();
+    }
+
+    // =========================================================================
+    // 8. SUBSTITUTE ASSIGNMENTS (Historical Record)
+    // =========================================================================
+    match /substituteAssignments/{assignmentId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        request.resource.data.primaryTeacherId == request.auth.uid
+      );
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // 9. SETORAN RECORDS
+    // Recorded by primary teacher or authorized substitute teacher
+    // =========================================================================
+    match /setoranRecords/{recordId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        request.resource.data.actualTeacherId == request.auth.uid &&
+        (
+          request.resource.data.primaryTeacherId == request.auth.uid ||
+          hasActiveSubstituteAccess(request.resource.data.groupId)
+        )
+      );
+      allow update: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        (resource.data.actualTeacherId == request.auth.uid || resource.data.primaryTeacherId == request.auth.uid)
+      );
+      allow delete: if isActiveAdmin();
+    }
+
+    // =========================================================================
+    // 10. REPORT CARDS (Deterministic: {periodId}_{studentId})
+    // =========================================================================
+    match /reportCards/{reportId} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        (request.resource.data.teacherId == request.auth.uid || resource.data.teacherId == request.auth.uid)
+      );
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 11. MATERIALS COLLECTION
+    // =========================================================================
+    match /materials/{materialId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isActiveAdmin();
+    }
+
+    // =========================================================================
+    // 12. AUDIT LOGS (Immutable Append-Only)
+    // =========================================================================
+    match /auditLogs/{auditId} {
+      allow read: if isActiveAdmin();
+      allow create: if isActiveUser() && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
     }
   }
 }
