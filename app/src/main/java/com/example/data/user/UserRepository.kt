@@ -9,13 +9,20 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-class UserRepository(
-  private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
-) {
-  private val usersCollection = firestore.collection("users")
+class UserRepository {
+  private val firestore: FirebaseFirestore?
+    get() = try {
+      FirebaseFirestore.getInstance()
+    } catch (_: Exception) {
+      null
+    }
+
+  private val usersCollection
+    get() = firestore?.collection("users")
 
   suspend fun getUserProfile(uid: String): Result<UserProfile?> = runCatching {
-    val snapshot = usersCollection.document(uid).get().await()
+    val collection = usersCollection ?: return Result.failure(Exception("Layanan basis data belum siap."))
+    val snapshot = collection.document(uid).get().await()
     if (snapshot.exists()) {
       mapSnapshotToUserProfile(snapshot)
     } else {
@@ -30,6 +37,7 @@ class UserRepository(
     email: String,
     phone: String
   ): Result<Unit> = runCatching {
+    val collection = usersCollection ?: return Result.failure(Exception("Layanan basis data belum siap."))
     val data = hashMapOf(
       "uid" to uid,
       "name" to name.trim(),
@@ -41,19 +49,26 @@ class UserRepository(
       "createdAt" to FieldValue.serverTimestamp(),
       "updatedAt" to FieldValue.serverTimestamp()
     )
-    usersCollection.document(uid).set(data).await()
+    collection.document(uid).set(data).await()
   }
 
   suspend fun updateUserStatus(uid: String, newStatus: String): Result<Unit> = runCatching {
+    val collection = usersCollection ?: return Result.failure(Exception("Layanan basis data belum siap."))
     val updates = hashMapOf<String, Any>(
       "status" to newStatus.uppercase(),
       "updatedAt" to FieldValue.serverTimestamp()
     )
-    usersCollection.document(uid).update(updates).await()
+    collection.document(uid).update(updates).await()
   }
 
   fun observeUserProfile(uid: String): Flow<UserProfile?> = callbackFlow {
-    val registration = usersCollection.document(uid).addSnapshotListener { snapshot, error ->
+    val collection = usersCollection
+    if (collection == null) {
+      trySend(null)
+      close()
+      return@callbackFlow
+    }
+    val registration = collection.document(uid).addSnapshotListener { snapshot, error ->
       if (error != null) {
         return@addSnapshotListener
       }
@@ -67,7 +82,13 @@ class UserRepository(
   }
 
   fun observeAllTeachers(): Flow<List<UserProfile>> = callbackFlow {
-    val registration = usersCollection
+    val collection = usersCollection
+    if (collection == null) {
+      trySend(emptyList())
+      close()
+      return@callbackFlow
+    }
+    val registration = collection
       .whereEqualTo("role", "TEACHER")
       .addSnapshotListener { snapshot, error ->
         if (error != null) {
@@ -80,7 +101,8 @@ class UserRepository(
   }
 
   suspend fun getAllTeachersOnce(): Result<List<UserProfile>> = runCatching {
-    val snapshot = usersCollection.whereEqualTo("role", "TEACHER").get().await()
+    val collection = usersCollection ?: return Result.failure(Exception("Layanan basis data belum siap."))
+    val snapshot = collection.whereEqualTo("role", "TEACHER").get().await()
     snapshot.documents.mapNotNull { mapSnapshotToUserProfile(it) }
   }
 

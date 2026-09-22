@@ -20,12 +20,17 @@ sealed class AuthResult<out T> {
 }
 
 class AuthRepository(
-  private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
   private val userRepository: UserRepository = UserRepository()
 ) {
+  private val auth: FirebaseAuth?
+    get() = try {
+      FirebaseAuth.getInstance()
+    } catch (_: Exception) {
+      null
+    }
 
   val currentFirebaseUser
-    get() = auth.currentUser
+    get() = auth?.currentUser
 
   suspend fun registerTeacher(
     name: String,
@@ -52,8 +57,10 @@ class AuthRepository(
       return AuthResult.Error("Kata sandi minimal harus terdiri dari 6 karakter.")
     }
 
+    val currentAuth = auth ?: return AuthResult.Error("Layanan autentikasi belum siap. Periksa konfigurasi perangkat.")
+
     return try {
-      val authResult = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
+      val authResult = currentAuth.createUserWithEmailAndPassword(cleanEmail, password).await()
       val uid = authResult.user?.uid
         ?: return AuthResult.Error("Gagal mendapatkan identitas akun pendaftaran.")
 
@@ -68,16 +75,16 @@ class AuthRepository(
 
       if (profileResult.isFailure) {
         // If profile creation failed, sign out and report error
-        auth.signOut()
+        currentAuth.signOut()
         return AuthResult.Error("Gagal menyimpan profil pendaftaran: ${profileResult.exceptionOrNull()?.localizedMessage}")
       }
 
       // CRITICAL: Immediately sign the new user out so they cannot enter the app!
-      auth.signOut()
+      currentAuth.signOut()
 
       AuthResult.Success(Unit)
     } catch (e: Exception) {
-      auth.signOut()
+      currentAuth.signOut()
       AuthResult.Error(mapFirebaseError(e))
     }
   }
@@ -88,8 +95,10 @@ class AuthRepository(
       return AuthResult.Error("Email dan kata sandi tidak boleh kosong.")
     }
 
+    val currentAuth = auth ?: return AuthResult.Error("Layanan autentikasi belum siap. Periksa konfigurasi perangkat.")
+
     return try {
-      val authResult = auth.signInWithEmailAndPassword(cleanEmail, password).await()
+      val authResult = currentAuth.signInWithEmailAndPassword(cleanEmail, password).await()
       val uid = authResult.user?.uid
         ?: return AuthResult.Error("Gagal mengautentikasi pengguna.")
 
@@ -97,26 +106,26 @@ class AuthRepository(
       val profile = profileResult.getOrNull()
 
       if (profile == null) {
-        auth.signOut()
+        currentAuth.signOut()
         return AuthResult.Error("Profil akun tidak ditemukan dalam sistem. Hubungi Administrator.")
       }
 
       // Teacher login rules
       when {
         profile.isPending -> {
-          auth.signOut()
+          currentAuth.signOut()
           AuthResult.Error("Akun Anda masih menunggu persetujuan Administrator.")
         }
         profile.isRejected -> {
-          auth.signOut()
+          currentAuth.signOut()
           AuthResult.Error("Pendaftaran akun Anda tidak disetujui. Hubungi Administrator jika diperlukan.")
         }
         profile.isInactive -> {
-          auth.signOut()
+          currentAuth.signOut()
           AuthResult.Error("Akun Anda telah dinonaktifkan. Hubungi Administrator.")
         }
         !profile.isActive -> {
-          auth.signOut()
+          currentAuth.signOut()
           AuthResult.Error("Status akun tidak valid (${profile.status}). Hubungi Administrator.")
         }
         else -> {
@@ -124,19 +133,19 @@ class AuthRepository(
         }
       }
     } catch (e: Exception) {
-      auth.signOut()
+      currentAuth.signOut()
       AuthResult.Error(mapFirebaseError(e))
     }
   }
 
   suspend fun restoreSession(): UserProfile? {
-    val firebaseUser = auth.currentUser ?: return null
+    val firebaseUser = auth?.currentUser ?: return null
     return try {
       val profile = userRepository.getUserProfile(firebaseUser.uid).getOrNull()
       if (profile != null && profile.isActive) {
         profile
       } else {
-        auth.signOut()
+        auth?.signOut()
         null
       }
     } catch (e: Exception) {
@@ -146,7 +155,7 @@ class AuthRepository(
 
   fun signOut() {
     try {
-      auth.signOut()
+      auth?.signOut()
     } catch (_: Exception) {}
   }
 
