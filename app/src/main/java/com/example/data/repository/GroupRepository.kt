@@ -71,8 +71,10 @@ class GroupRepository(
 
   suspend fun createGroup(group: GroupDocument): Result<String> = runCatching {
     val docRef = if (group.id.isNotBlank()) collection.document(group.id) else collection.document()
-    val authoritativeTeacher = group.primaryTeacherId.ifBlank { auth?.currentUser?.uid ?: "" }
-    val authoritativeCreator = group.createdBy.ifBlank { authoritativeTeacher }
+    val authoritativeTeacher = auth?.currentUser?.uid ?: group.primaryTeacherId.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Pengguna belum diautentikasi.")
+    val authoritativeCreator = auth?.currentUser?.uid ?: group.createdBy.takeIf { it.isNotBlank() }
+      ?: authoritativeTeacher
 
     val data = hashMapOf<String, Any?>(
       "id" to docRef.id,

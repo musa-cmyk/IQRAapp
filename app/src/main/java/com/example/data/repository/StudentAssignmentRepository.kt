@@ -111,6 +111,7 @@ class StudentAssignmentRepository(
    *    If the student is already actively assigned to another group/teacher, rejects the operation
    *    (only Admin may perform transfers).
    * 5. Atomically writes the canonical assignment document and appends an immutable audit history record.
+   *    If reactivating an inactive student, uses field update constrained to ['status', 'updatedAt'].
    */
   suspend fun assignStudentToOwnGroup(
     periodId: String,
@@ -173,18 +174,36 @@ class StudentAssignmentRepository(
         )
       }
 
-      // 4. Update/create primary assignment lock
-      val assignmentData = hashMapOf<String, Any?>(
-        "id" to docId,
-        "periodId" to periodId,
-        "studentId" to studentId,
-        "groupId" to groupId,
-        "primaryTeacherId" to currentTeacherId,
-        "status" to AssignmentDocStatus.ACTIVE.name,
-        "assignedAt" to (currentAssignment?.assignedAt ?: FieldValue.serverTimestamp()),
-        "updatedAt" to FieldValue.serverTimestamp()
-      )
-      transaction.set(assignmentRef, assignmentData)
+      // 4. Update or create primary assignment lock
+      if (currentSnapshot.exists() && currentAssignment != null) {
+        // Inactive assignment: teacher can only reactivate if it was their own group
+        if (currentAssignment.primaryTeacherId != currentTeacherId || currentAssignment.groupId != groupId) {
+          throw IllegalStateException(
+            "Siswa sebelumnya terdaftar pada kelompok/guru lain. Pemindahan memerlukan otorisasi resmi Admin."
+          )
+        }
+        // Strict field update for teacher: only ['status', 'updatedAt']
+        transaction.update(
+          assignmentRef,
+          mapOf(
+            "status" to AssignmentDocStatus.ACTIVE.name,
+            "updatedAt" to FieldValue.serverTimestamp()
+          )
+        )
+      } else {
+        // Fresh creation
+        val assignmentData = hashMapOf<String, Any?>(
+          "id" to docId,
+          "periodId" to periodId,
+          "studentId" to studentId,
+          "groupId" to groupId,
+          "primaryTeacherId" to currentTeacherId,
+          "status" to AssignmentDocStatus.ACTIVE.name,
+          "assignedAt" to FieldValue.serverTimestamp(),
+          "updatedAt" to FieldValue.serverTimestamp()
+        )
+        transaction.set(assignmentRef, assignmentData)
+      }
 
       // 5. Append immutable assignment history
       val historyData = hashMapOf<String, Any?>(
@@ -231,7 +250,8 @@ class StudentAssignmentRepository(
     adminActorId: String? = null
   ): Result<StudentAssignmentDocument> = runCatching {
     require(reason.isNotBlank()) { "Alasan transfer siswa oleh Admin tidak boleh kosong." }
-    val actorId = adminActorId ?: auth?.currentUser?.uid ?: "admin"
+    val actorId = auth?.currentUser?.uid ?: adminActorId?.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Admin belum diautentikasi.")
 
     val docId = StudentAssignmentDocument.buildId(periodId, studentId)
     val assignmentRef = assignmentsCollection.document(docId)
@@ -316,7 +336,8 @@ class StudentAssignmentRepository(
     actorId: String? = null,
     reason: String? = null
   ): Result<Unit> = runCatching {
-    val authoritativeActorId = actorId ?: auth?.currentUser?.uid ?: "system"
+    val authoritativeActorId = auth?.currentUser?.uid ?: actorId?.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Pengguna belum diautentikasi.")
     val docId = StudentAssignmentDocument.buildId(periodId, studentId)
     val assignmentRef = assignmentsCollection.document(docId)
     val historyRef = historyCollection.document()

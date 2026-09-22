@@ -75,15 +75,15 @@ class ReportCardRepository(
   /**
    * Saves or updates a student report card.
    *
-   * Business Rules:
+   * Business & Security Rules:
    * 1. Canonical ID: "{periodId}_{studentId}".
-   * 2. Authoritative teacher is the primary teacher assigned to the student.
+   * 2. Authoritative teacher is the currently active primary teacher assigned to the student.
    * 3. Hard-delete is strictly prohibited.
    */
   suspend fun saveReportCard(reportCard: ReportCardDocument): Result<Unit> = runCatching {
     val docId = ReportCardDocument.buildId(reportCard.periodId, reportCard.studentId)
-    val currentAuthUid = auth?.currentUser?.uid ?: ""
-    val authoritativeTeacher = reportCard.teacherId.ifBlank { currentAuthUid }
+    val authoritativeTeacher = auth?.currentUser?.uid ?: reportCard.teacherId.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Guru belum diautentikasi.")
 
     val data = hashMapOf<String, Any?>(
       "id" to docId,

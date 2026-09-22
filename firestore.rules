@@ -40,6 +40,10 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/studentAssignments/$(periodId + '_' + studentId)).data;
     }
 
+    function getAssignmentAfter(periodId, studentId) {
+      return getAfter(/databases/$(database)/documents/studentAssignments/$(periodId + '_' + studentId)).data;
+    }
+
     function hasActiveSubstituteAccess(groupId) {
       let accessDocPath = /databases/$(database)/documents/substituteAccess/$(groupId + '_' + request.auth.uid);
       return exists(accessDocPath) &&
@@ -121,8 +125,10 @@ service cloud.firestore {
     // 5. STUDENT ASSIGNMENTS (Deterministic: {periodId}_{studentId})
     // Primary lock ensuring one active assignment per student per period.
     // Teachers can only assign to their own ACTIVE group in an ACTIVE period.
-    // Teacher updates cannot modify relationship keys (primaryTeacherId, groupId, periodId, studentId).
-    // Admin is the only role authorized to transfer ownership or modify relationship fields.
+    // Teacher updates strictly restricted by field allowlist: ['status', 'updatedAt'].
+    // Relationship keys and assignedAt are immutable for teachers.
+    // Admin retains full administrative transfer authority.
+    // Hard-delete is strictly prohibited.
     // =========================================================================
     match /studentAssignments/{assignmentId} {
       allow read: if isActiveUser();
@@ -142,11 +148,15 @@ service cloud.firestore {
       allow update: if isActiveAdmin() || (
         isActiveTeacher() &&
         resource.data.primaryTeacherId == request.auth.uid &&
+        isActivePeriod(resource.data.periodId) &&
         request.resource.data.primaryTeacherId == resource.data.primaryTeacherId &&
         request.resource.data.groupId == resource.data.groupId &&
         request.resource.data.periodId == resource.data.periodId &&
         request.resource.data.studentId == resource.data.studentId &&
-        isActivePeriod(resource.data.periodId)
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.assignedAt == resource.data.assignedAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.status in ['ACTIVE', 'INACTIVE']
       );
 
       allow delete: if false;
@@ -154,10 +164,35 @@ service cloud.firestore {
 
     // =========================================================================
     // 6. STUDENT ASSIGNMENT HISTORY (Immutable Audit)
+    // Teacher ASSIGNED/UNASSIGNED history verified against resulting assignment state via getAfter().
+    // Administrative TRANSFERRED history strictly restricted to ACTIVE ADMIN.
+    // Update and delete are forbidden.
     // =========================================================================
     match /studentAssignmentHistory/{historyId} {
       allow read: if isActiveUser();
-      allow create: if isActiveUser() && request.resource.data.actorId == request.auth.uid;
+
+      allow create: if isActiveAdmin() || (
+        isActiveTeacher() &&
+        request.resource.data.actorId == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/studentAssignments/$(request.resource.data.periodId + '_' + request.resource.data.studentId)) &&
+        (
+          (
+            request.resource.data.action == 'ASSIGNED' &&
+            request.resource.data.toTeacherId == request.auth.uid &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).status == 'ACTIVE' &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).periodId == request.resource.data.periodId &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).studentId == request.resource.data.studentId &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.auth.uid &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).groupId == request.resource.data.toGroupId
+          ) ||
+          (
+            request.resource.data.action == 'UNASSIGNED' &&
+            request.resource.data.fromTeacherId == request.auth.uid &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).status == 'INACTIVE'
+          )
+        )
+      );
+
       allow update, delete: if false;
     }
 
@@ -165,12 +200,31 @@ service cloud.firestore {
     // 7. SUBSTITUTE ACCESS (Deterministic: {groupId}_{substituteTeacherId})
     // Current temporary authorization state.
     // ONLY ACTIVE ADMIN can grant, update, or revoke substitute access.
+    // Authoritatively verifies group exists, is active, period is active,
+    // and substitute teacher is not the group primary teacher.
+    // Hard-delete prohibited; revocation changes status.
     // =========================================================================
     match /substituteAccess/{accessId} {
       allow read: if isActiveUser();
-      allow create, update: if isActiveAdmin() &&
-        accessId == request.resource.data.groupId + '_' + request.resource.data.substituteTeacherId;
-      allow delete: if isActiveAdmin();
+
+      allow create: if isActiveAdmin() &&
+        accessId == request.resource.data.groupId + '_' + request.resource.data.substituteTeacherId &&
+        exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)) &&
+        getGroup(request.resource.data.groupId).status == 'ACTIVE' &&
+        request.resource.data.periodId == getGroup(request.resource.data.groupId).periodId &&
+        request.resource.data.primaryTeacherId == getGroup(request.resource.data.groupId).primaryTeacherId &&
+        request.resource.data.substituteTeacherId != getGroup(request.resource.data.groupId).primaryTeacherId &&
+        isActivePeriod(request.resource.data.periodId) &&
+        request.resource.data.startAt <= request.resource.data.endAt;
+
+      allow update: if isActiveAdmin() &&
+        request.resource.data.groupId == resource.data.groupId &&
+        request.resource.data.substituteTeacherId == resource.data.substituteTeacherId &&
+        request.resource.data.periodId == resource.data.periodId &&
+        request.resource.data.primaryTeacherId == resource.data.primaryTeacherId &&
+        request.resource.data.startAt <= request.resource.data.endAt;
+
+      allow delete: if false;
     }
 
     // =========================================================================
@@ -185,11 +239,12 @@ service cloud.firestore {
 
     // =========================================================================
     // 9. SETORAN RECORDS
-    // Recorded by actual teacher who received it during an ACTIVE period.
+    // Recorded by actual teacher who evaluated the recitation during an ACTIVE period.
     // Must match the current active assignment in studentAssignments.
     // Read: Admin or related teacher (primary teacher, actual teacher, or valid substitute).
-    // Update: Only actualTeacherId who recorded it can update academic/attendance fields.
-    // Relationship/identity fields cannot be altered. Hard-delete is prohibited.
+    // Update: Only actualTeacherId who recorded it can update permitted evaluation fields.
+    // Identity fields are immutable. Field allowlist enforced via affectedKeys().
+    // Hard-delete is prohibited.
     // =========================================================================
     match /setoranRecords/{recordId} {
       allow read: if isActiveAdmin() || (
@@ -226,6 +281,11 @@ service cloud.firestore {
         request.resource.data.id == resource.data.id &&
         request.resource.data.createdAt == resource.data.createdAt &&
         request.resource.data.recordedAt == resource.data.recordedAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'attendance', 'learningType', 'iqraLevel', 'iqraPage', 'quranJuz',
+          'quranSurah', 'quranAyatStart', 'quranAyatEnd', 'quranPage', 'result',
+          'notes', 'isEdited', 'updatedAt'
+        ]) &&
         isActivePeriod(resource.data.periodId)
       );
 
@@ -234,13 +294,18 @@ service cloud.firestore {
 
     // =========================================================================
     // 10. REPORT CARDS (Deterministic: {periodId}_{studentId})
-    // Managed by primary teacher or Admin. Substitute teachers do NOT become report card owners.
-    // Read/Update: Admin or authorized primary teacher of current assignment.
-    // Hard-delete prohibited.
+    // Teacher read and write strictly requires CURRENT canonical assignment:
+    // studentAssignments/{periodId_studentId} to exist, be ACTIVE, and have primaryTeacherId == request.auth.uid.
+    // Previous teacher loses access immediately upon transfer.
+    // Substitute teachers do NOT gain report card access.
+    // Admin is globally authorized. Hard-delete prohibited.
     // =========================================================================
     match /reportCards/{reportId} {
       allow read: if isActiveAdmin() || (
-        isActiveTeacher() && resource.data.teacherId == request.auth.uid
+        isActiveTeacher() &&
+        exists(/databases/$(database)/documents/studentAssignments/$(resource.data.periodId + '_' + resource.data.studentId)) &&
+        getAssignment(resource.data.periodId, resource.data.studentId).status == 'ACTIVE' &&
+        getAssignment(resource.data.periodId, resource.data.studentId).primaryTeacherId == request.auth.uid
       );
 
       allow create: if isActiveAdmin() || (
@@ -249,17 +314,20 @@ service cloud.firestore {
         request.resource.data.teacherId == request.auth.uid &&
         isActivePeriod(request.resource.data.periodId) &&
         exists(/databases/$(database)/documents/studentAssignments/$(reportId)) &&
-        getAssignment(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.auth.uid &&
-        getAssignment(request.resource.data.periodId, request.resource.data.studentId).status == 'ACTIVE'
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).status == 'ACTIVE' &&
+        getAssignment(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.auth.uid
       );
 
       allow update: if isActiveAdmin() || (
         isActiveTeacher() &&
-        resource.data.teacherId == request.auth.uid &&
-        request.resource.data.teacherId == resource.data.teacherId &&
+        exists(/databases/$(database)/documents/studentAssignments/$(resource.data.periodId + '_' + resource.data.studentId)) &&
+        getAssignment(resource.data.periodId, resource.data.studentId).status == 'ACTIVE' &&
+        getAssignment(resource.data.periodId, resource.data.studentId).primaryTeacherId == request.auth.uid &&
+        request.resource.data.teacherId == request.auth.uid &&
+        request.resource.data.id == resource.data.id &&
         request.resource.data.periodId == resource.data.periodId &&
         request.resource.data.studentId == resource.data.studentId &&
-        request.resource.data.groupId == resource.data.groupId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
         isActivePeriod(resource.data.periodId)
       );
 

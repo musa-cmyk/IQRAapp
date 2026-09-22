@@ -55,7 +55,7 @@ class SetoranRepository(
   }
 
   /**
-   * Observes setoran records where the given teacher was the ACTUAL teacher who listened to the setoran.
+   * Observes setoran records where the given teacher was the ACTUAL teacher who evaluated the setoran.
    */
   fun observeRecordsByActualTeacher(periodId: String, teacherId: String): Flow<List<SetoranDocument>> = callbackFlow {
     val registration = collection
@@ -109,8 +109,8 @@ class SetoranRepository(
    */
   suspend fun createRecord(record: SetoranDocument): Result<String> = runCatching {
     val docRef = if (record.id.isNotBlank()) collection.document(record.id) else collection.document()
-    val currentAuthUid = auth?.currentUser?.uid ?: ""
-    val authoritativeActualTeacher = record.actualTeacherId.ifBlank { currentAuthUid }
+    val authoritativeActualTeacher = auth?.currentUser?.uid ?: record.actualTeacherId.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Guru belum diautentikasi.")
 
     val data = hashMapOf<String, Any?>(
       "id" to docRef.id,
@@ -146,7 +146,8 @@ class SetoranRepository(
    * 1. Only the actualTeacherId who listened to the recitation can edit the evaluation.
    * 2. Identity fields (id, periodId, studentId, groupId, primaryTeacherId, actualTeacherId, createdAt, recordedAt)
    *    remain strictly immutable.
-   * 3. Hard-delete is strictly prohibited.
+   * 3. Explicit changed-field allowlist enforced via affectedKeys() in Firestore Rules.
+   * 4. Hard-delete is strictly prohibited.
    */
   suspend fun updateRecord(record: SetoranDocument): Result<Unit> = runCatching {
     val updates = hashMapOf<String, Any?>(

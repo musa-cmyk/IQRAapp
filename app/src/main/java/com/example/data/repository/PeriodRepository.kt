@@ -1,7 +1,6 @@
 package com.example.data.repository
 
 import com.example.data.firestore.FirestoreCollections
-import com.example.model.firestore.AuditLogDocument
 import com.example.model.firestore.PeriodDocStatus
 import com.example.model.firestore.PeriodDocument
 import com.example.util.await
@@ -18,6 +17,7 @@ class PeriodRepository(
   private val auditRepository: AuditRepository = AuditRepository(firestore)
 ) {
   private val collection get() = firestore.collection(FirestoreCollections.PERIODS)
+  private val auditCollection get() = firestore.collection(FirestoreCollections.AUDIT_LOGS)
 
   suspend fun getPeriod(periodId: String): Result<PeriodDocument?> = runCatching {
     val snapshot = collection.document(periodId).get().await()
@@ -78,7 +78,10 @@ class PeriodRepository(
 
   suspend fun createPeriod(period: PeriodDocument): Result<String> = runCatching {
     val docRef = if (period.id.isNotBlank()) collection.document(period.id) else collection.document()
-    val authoritativeCreator = period.createdBy.ifBlank { auth?.currentUser?.uid ?: "" }
+    val authoritativeCreator = auth?.currentUser?.uid ?: period.createdBy.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Pengguna belum diautentikasi.")
+
+    val batch = firestore.batch()
     val data = hashMapOf<String, Any?>(
       "id" to docRef.id,
       "name" to period.name.trim(),
@@ -90,20 +93,23 @@ class PeriodRepository(
       "createdAt" to FieldValue.serverTimestamp(),
       "updatedAt" to FieldValue.serverTimestamp()
     )
-    docRef.set(data).await()
+    batch.set(docRef, data)
 
-    auditRepository.logAction(
-      AuditLogDocument(
-        actorId = authoritativeCreator,
-        actorRole = "ADMIN",
-        action = "PERIOD_CREATED",
-        entityType = "PERIOD",
-        entityId = docRef.id,
-        details = "Membuat periode baru: ${period.name} (${period.academicYear})",
-        periodId = docRef.id
-      )
+    val auditRef = auditCollection.document()
+    val auditData = hashMapOf<String, Any?>(
+      "id" to auditRef.id,
+      "actorId" to authoritativeCreator,
+      "actorRole" to "ADMIN",
+      "action" to "PERIOD_CREATED",
+      "entityType" to "PERIOD",
+      "entityId" to docRef.id,
+      "details" to "Membuat periode baru: ${period.name} (${period.academicYear})",
+      "periodId" to docRef.id,
+      "timestamp" to FieldValue.serverTimestamp()
     )
+    batch.set(auditRef, auditData)
 
+    batch.commit().await()
     docRef.id
   }
 
@@ -127,7 +133,7 @@ class PeriodRepository(
    * 2. Uses an atomic WriteBatch to:
    *    - Close all other active periods (sets status=CLOSED, closedAt, updatedAt).
    *    - Activate target period (sets status=ACTIVE, updatedAt).
-   * 3. Appends an audit log event.
+   *    - Appends an audit log event atomically in the SAME WriteBatch.
    *
    * Note on Concurrency Limitation:
    * Client-side Firestore operations cannot guarantee a strict global uniqueness constraint across
@@ -135,7 +141,8 @@ class PeriodRepository(
    * transition ensures that all active periods known at execution time are atomically closed.
    */
   suspend fun setActivePeriod(periodId: String, actorId: String? = null): Result<Unit> = runCatching {
-    val authoritativeActor = actorId ?: auth?.currentUser?.uid ?: "admin"
+    val authoritativeActor = auth?.currentUser?.uid ?: actorId?.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Pengguna belum diautentikasi.")
 
     // 1. Fetch target period to verify existence
     val targetSnapshot = collection.document(periodId).get().await()
@@ -146,7 +153,7 @@ class PeriodRepository(
     // 2. Fetch all currently ACTIVE periods
     val activePeriodsSnapshot = collection.whereEqualTo("status", PeriodDocStatus.ACTIVE.name).get().await()
 
-    // 3. Perform atomic batch update
+    // 3. Perform atomic batch update including audit record
     val batch = firestore.batch()
 
     // Close any other active periods
@@ -173,53 +180,66 @@ class PeriodRepository(
       )
     )
 
-    batch.commit().await()
-
-    // 4. Log administrative audit event
-    auditRepository.logAction(
-      AuditLogDocument(
-        actorId = authoritativeActor,
-        actorRole = "ADMIN",
-        action = "PERIOD_ACTIVATED",
-        entityType = "PERIOD",
-        entityId = periodId,
-        details = "Mengaktifkan periode '$periodId' dan menutup periode aktif sebelumnya.",
-        periodId = periodId
-      )
+    // Atomically log administrative audit event in the same batch
+    val auditRef = auditCollection.document()
+    val auditData = hashMapOf<String, Any?>(
+      "id" to auditRef.id,
+      "actorId" to authoritativeActor,
+      "actorRole" to "ADMIN",
+      "action" to "PERIOD_ACTIVATED",
+      "entityType" to "PERIOD",
+      "entityId" to periodId,
+      "details" to "Mengaktifkan periode '$periodId' dan menutup periode aktif sebelumnya.",
+      "periodId" to periodId,
+      "timestamp" to FieldValue.serverTimestamp()
     )
+    batch.set(auditRef, auditData)
+
+    batch.commit().await()
   }
 
   /**
-   * Closes an active period.
+   * Closes an active period. Operational mutation and audit log are committed atomically in a single batch.
    */
   suspend fun closePeriod(
     periodId: String,
     actorId: String? = null,
     reason: String? = null
   ): Result<Unit> = runCatching {
-    val authoritativeActor = actorId ?: auth?.currentUser?.uid ?: "admin"
-    val updates = hashMapOf<String, Any?>(
-      "status" to PeriodDocStatus.CLOSED.name,
-      "closedAt" to FieldValue.serverTimestamp(),
-      "updatedAt" to FieldValue.serverTimestamp()
-    )
-    collection.document(periodId).update(updates).await()
+    val authoritativeActor = auth?.currentUser?.uid ?: actorId?.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Pengguna belum diautentikasi.")
 
-    auditRepository.logAction(
-      AuditLogDocument(
-        actorId = authoritativeActor,
-        actorRole = "ADMIN",
-        action = "PERIOD_CLOSED",
-        entityType = "PERIOD",
-        entityId = periodId,
-        details = reason ?: "Menutup periode '$periodId'.",
-        periodId = periodId
+    val batch = firestore.batch()
+    val periodRef = collection.document(periodId)
+    batch.update(
+      periodRef,
+      mapOf(
+        "status" to PeriodDocStatus.CLOSED.name,
+        "closedAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp()
       )
     )
+
+    val auditRef = auditCollection.document()
+    val auditData = hashMapOf<String, Any?>(
+      "id" to auditRef.id,
+      "actorId" to authoritativeActor,
+      "actorRole" to "ADMIN",
+      "action" to "PERIOD_CLOSED",
+      "entityType" to "PERIOD",
+      "entityId" to periodId,
+      "details" to (reason ?: "Menutup periode '$periodId'."),
+      "periodId" to periodId,
+      "timestamp" to FieldValue.serverTimestamp()
+    )
+    batch.set(auditRef, auditData)
+
+    batch.commit().await()
   }
 
   /**
    * Reopens a closed period. Requires an administrative actor ID and non-blank reason.
+   * Operational mutation and audit log are committed atomically in a single batch.
    */
   suspend fun reopenPeriod(
     periodId: String,
@@ -227,25 +247,34 @@ class PeriodRepository(
     reason: String
   ): Result<Unit> = runCatching {
     require(reason.isNotBlank()) { "Alasan membuka kembali periode tidak boleh kosong." }
-    val authoritativeActor = actorId.ifBlank { auth?.currentUser?.uid ?: "admin" }
+    val authoritativeActor = auth?.currentUser?.uid ?: actorId.takeIf { it.isNotBlank() }
+      ?: throw IllegalStateException("Pengguna belum diautentikasi.")
 
-    val updates = hashMapOf<String, Any?>(
-      "status" to PeriodDocStatus.ACTIVE.name,
-      "reopenedAt" to FieldValue.serverTimestamp(),
-      "updatedAt" to FieldValue.serverTimestamp()
-    )
-    collection.document(periodId).update(updates).await()
-
-    auditRepository.logAction(
-      AuditLogDocument(
-        actorId = authoritativeActor,
-        actorRole = "ADMIN",
-        action = "PERIOD_REOPENED",
-        entityType = "PERIOD",
-        entityId = periodId,
-        details = reason.trim(),
-        periodId = periodId
+    val batch = firestore.batch()
+    val periodRef = collection.document(periodId)
+    batch.update(
+      periodRef,
+      mapOf(
+        "status" to PeriodDocStatus.ACTIVE.name,
+        "reopenedAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp()
       )
     )
+
+    val auditRef = auditCollection.document()
+    val auditData = hashMapOf<String, Any?>(
+      "id" to auditRef.id,
+      "actorId" to authoritativeActor,
+      "actorRole" to "ADMIN",
+      "action" to "PERIOD_REOPENED",
+      "entityType" to "PERIOD",
+      "entityId" to periodId,
+      "details" to reason.trim(),
+      "periodId" to periodId,
+      "timestamp" to FieldValue.serverTimestamp()
+    )
+    batch.set(auditRef, auditData)
+
+    batch.commit().await()
   }
 }
