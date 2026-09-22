@@ -13,20 +13,26 @@ class IqraApplication : Application() {
 
   private fun initializeFirebase() {
     try {
+      // Normal Firebase Android initialization occurs automatically through
+      // the Google Services Gradle plugin and FirebaseInitProvider.
       if (FirebaseApp.getApps(this).isEmpty()) {
-        val options = FirebaseOptions.fromResource(this) ?: FirebaseOptions.Builder()
-          .setApplicationId("1:913081678261:android:646ab3b0a1307b70e001fc")
-          .setProjectId("iqraapp-v1")
-          .setApiKey("AIzaSyBcefIbAHtrJANhkBM2YgkzKisMr4mqByo")
-          .setStorageBucket("iqraapp-v1.firebasestorage.app")
-          .build()
-        FirebaseApp.initializeApp(this, options)
-        Log.i("IqraApplication", "FirebaseApp initialized successfully.")
+        // If not already initialized, load configuration from generated resources (google-services.json)
+        val options = FirebaseOptions.fromResource(this)
+        if (options != null) {
+          FirebaseApp.initializeApp(this, options)
+          Log.i("IqraApplication", "FirebaseApp initialized from generated resources.")
+        } else {
+          // Fail fast: Firebase is strictly required; do not silently allow missing configuration
+          throw IllegalStateException(
+            "Firebase configuration is missing. Ensure google-services.json for package 'com.musa.iqraapp' is present in the app module."
+          )
+        }
       } else {
-        Log.i("IqraApplication", "FirebaseApp initialized automatically from google-services.json.")
+        Log.i("IqraApplication", "FirebaseApp initialized automatically via Google Services Provider.")
       }
     } catch (e: Exception) {
-      Log.e("IqraApplication", "Failed to initialize FirebaseApp", e)
+      Log.e("IqraApplication", "Firebase initialization error: ${e.message}", e)
+      throw e
     }
   }
 }

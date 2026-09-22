@@ -27,8 +27,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
 import com.example.data.DataProvider
 import com.example.data.auth.AuthRepository
 import com.example.data.user.UserRepository
@@ -42,17 +40,6 @@ import com.example.ui.theme.*
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    try {
-      if (FirebaseApp.getApps(this).isEmpty()) {
-        val options = FirebaseOptions.fromResource(this) ?: FirebaseOptions.Builder()
-          .setApplicationId("1:913081678261:android:646ab3b0a1307b70e001fc")
-          .setProjectId("iqraapp-v1")
-          .setApiKey("AIzaSyBcefIbAHtrJANhkBM2YgkzKisMr4mqByo")
-          .setStorageBucket("iqraapp-v1.firebasestorage.app")
-          .build()
-        FirebaseApp.initializeApp(this, options)
-      }
-    } catch (_: Exception) {}
     enableEdgeToEdge()
     setContent {
       MyApplicationTheme {
