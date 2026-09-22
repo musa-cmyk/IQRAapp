@@ -18,25 +18,31 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
-import com.example.model.Period
-import com.example.model.PeriodStatus
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.firestore.PeriodDocStatus
+import com.example.model.firestore.PeriodDocument
+import com.example.ui.common.UiState
+import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.*
+import com.example.util.DateUtils
 
 @Composable
 fun AdminPeriodManagementScreen(
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  viewModel: AdminPeriodViewModel = viewModel()
 ) {
-  val periods = DataProvider.periods
+  val periodsState by viewModel.periodsState.collectAsState()
+  val actionMessage by viewModel.actionMessage.collectAsState()
+  val errorMessage by viewModel.errorMessage.collectAsState()
+
   var showCreateModal by remember { mutableStateOf(false) }
-  var closingPeriodTarget by remember { mutableStateOf<Period?>(null) }
-  var reopeningPeriodTarget by remember { mutableStateOf<Period?>(null) }
+  var closingPeriodTarget by remember { mutableStateOf<PeriodDocument?>(null) }
+  var reopeningPeriodTarget by remember { mutableStateOf<PeriodDocument?>(null) }
   var reopenReason by remember { mutableStateOf("") }
   var reopenReasonError by remember { mutableStateOf<String?>(null) }
-  var toastMessage by remember { mutableStateOf<String?>(null) }
 
-  // New period state
+  // New period form state
   var newPeriodName by remember { mutableStateOf("") }
   var newAcademicYear by remember { mutableStateOf("2027/2028") }
   var newStartDate by remember { mutableStateOf("10 Januari 2027") }
@@ -67,7 +73,7 @@ fun AdminPeriodManagementScreen(
               color = TextPrimary
             )
             Text(
-              text = "Kelola status aktif & semester KBM",
+              text = "Kelola status aktif & semester KBM (Firestore)",
               fontSize = 12.sp,
               color = TextSecondary
             )
@@ -87,7 +93,8 @@ fun AdminPeriodManagementScreen(
         }
       }
 
-      if (toastMessage != null) {
+      // Success notification toast
+      if (actionMessage != null) {
         item {
           Card(
             modifier = Modifier.fillMaxWidth(),
@@ -100,131 +107,218 @@ fun AdminPeriodManagementScreen(
                 .fillMaxWidth()
                 .padding(12.dp),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
+              horizontalArrangement = Arrangement.SpaceBetween
             ) {
-              Icon(Icons.Default.CheckCircle, contentDescription = null, tint = IslamicGreenPrimary)
-              Text(
-                text = toastMessage!!,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = IslamicGreenDark
-              )
+              Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = IslamicGreenPrimary)
+                Text(
+                  text = actionMessage!!,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = IslamicGreenDark
+                )
+              }
+              IconButton(
+                onClick = { viewModel.clearMessages() },
+                modifier = Modifier.size(24.dp)
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = IslamicGreenDark, modifier = Modifier.size(16.dp))
+              }
             }
           }
         }
       }
 
-      // Period List (#28)
-      items(periods) { period ->
-        val isActive = period.status == PeriodStatus.ACTIVE
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(14.dp),
-          colors = CardDefaults.cardColors(
-            containerColor = if (isActive) Color(0xFFF0FDF4) else AppSurface
-          ),
-          border = BorderStroke(1.dp, if (isActive) Color(0xFF86EFAC) else BorderSubtle)
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+      // Error notification toast
+      if (errorMessage != null) {
+        item {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+            border = BorderStroke(1.dp, Color(0xFFFECACA))
           ) {
             Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Column {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Text(
-                    text = period.name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                  )
-                  if (isActive) {
-                    Surface(color = IslamicGreenPrimary, shape = RoundedCornerShape(4.dp)) {
-                      Text(
-                        text = "AKTIF",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                      )
-                    }
-                  }
-                }
-                Text(
-                  text = "Tahun Ajaran: ${period.academicYear}",
-                  fontSize = 12.sp,
-                  color = TextSecondary
-                )
-              }
-
-              StatusBadge(
-                text = period.status.name,
-                statusType = period.status.name
-              )
-            }
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween
             ) {
-              Text(
-                text = "Durasi: ${period.startDate} — ${period.endDate}",
-                fontSize = 12.sp,
-                color = TextSecondary
-              )
+              Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = StatusAlpha)
+                Text(
+                  text = errorMessage!!,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = StatusAlpha
+                )
+              }
+              IconButton(
+                onClick = { viewModel.clearMessages() },
+                modifier = Modifier.size(24.dp)
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = StatusAlpha, modifier = Modifier.size(16.dp))
+              }
             }
+          }
+        }
+      }
 
-            Divider(color = BorderSubtle, thickness = 0.5.dp)
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.End,
-              verticalAlignment = Alignment.CenterVertically
+      // Main content based on UiState
+      when (val state = periodsState) {
+        is UiState.Loading -> {
+          item {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+              contentAlignment = Alignment.Center
             ) {
-              when (period.status) {
-                PeriodStatus.DRAFT -> {
-                  Button(
-                    onClick = {
-                      DataProvider.activatePeriod(period.id)
-                      toastMessage = "Periode ${period.name} berhasil diaktifkan."
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                  ) {
-                    Text("Aktifkan Periode", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+              CircularProgressIndicator(color = IslamicGreenPrimary)
+            }
+          }
+        }
+        is UiState.Empty -> {
+          item {
+            EmptyStateCard(
+              title = "Belum Ada Periode",
+              description = state.message.ifBlank { "Belum ada periode yang terdaftar di Firestore. Klik Tambah untuk membuat periode baru." },
+              actionLabel = "Tambah Periode",
+              onAction = { showCreateModal = true }
+            )
+          }
+        }
+        is UiState.Error -> {
+          item {
+            EmptyStateCard(
+              title = "Gagal Memuat Periode",
+              description = state.message,
+              actionLabel = "Coba Lagi",
+              onAction = { viewModel.loadPeriods() }
+            )
+          }
+        }
+        is UiState.Success -> {
+          items(state.data) { period ->
+            val isActive = period.status == PeriodDocStatus.ACTIVE.name
+            Card(
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(14.dp),
+              colors = CardDefaults.cardColors(
+                containerColor = if (isActive) Color(0xFFF0FDF4) else AppSurface
+              ),
+              border = BorderStroke(1.dp, if (isActive) Color(0xFF86EFAC) else BorderSubtle)
+            ) {
+              Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Text(
+                        text = period.name,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                      )
+                      if (isActive) {
+                        Surface(color = IslamicGreenPrimary, shape = RoundedCornerShape(4.dp)) {
+                          Text(
+                            text = "AKTIF",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                          )
+                        }
+                      }
+                    }
+                    Text(
+                      text = "Tahun Ajaran: ${period.academicYear}",
+                      fontSize = 12.sp,
+                      color = TextSecondary
+                    )
                   }
+
+                  StatusBadge(
+                    text = period.status,
+                    statusType = period.status
+                  )
                 }
-                PeriodStatus.ACTIVE -> {
-                  OutlinedButton(
-                    onClick = { closingPeriodTarget = period },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusAlpha),
-                    border = BorderStroke(1.dp, StatusAlpha),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("btn_tutup_periode_${period.id}")
-                  ) {
-                    Text("Tutup Periode", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                  }
+
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                  Text(
+                    text = "Durasi: ${DateUtils.formatDisplay(period.startAt)} — ${DateUtils.formatDisplay(period.endAt)}",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                  )
                 }
-                PeriodStatus.CLOSED -> {
-                  OutlinedButton(
-                    onClick = {
-                      reopeningPeriodTarget = period
-                      reopenReason = ""
-                      reopenReasonError = null
-                    },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenPrimary),
-                    border = BorderStroke(1.dp, IslamicGreenPrimary),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("btn_buka_kembali_${period.id}")
-                  ) {
-                    Text("Buka Kembali", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+
+                HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
+
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.End,
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  when (period.status) {
+                    PeriodDocStatus.DRAFT.name -> {
+                      Button(
+                        onClick = {
+                          viewModel.activatePeriod(period.id, period.name)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                      ) {
+                        Text("Aktifkan Periode", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                    PeriodDocStatus.ACTIVE.name -> {
+                      OutlinedButton(
+                        onClick = { closingPeriodTarget = period },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusAlpha),
+                        border = BorderStroke(1.dp, StatusAlpha),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("btn_tutup_periode_${period.id}")
+                      ) {
+                        Text("Tutup Periode", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                    PeriodDocStatus.CLOSED.name -> {
+                      OutlinedButton(
+                        onClick = {
+                          reopeningPeriodTarget = period
+                          reopenReason = ""
+                          reopenReasonError = null
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenPrimary),
+                        border = BorderStroke(1.dp, IslamicGreenPrimary),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("btn_buka_kembali_${period.id}")
+                      ) {
+                        Text("Buka Kembali", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                      }
+                    }
                   }
                 }
               }
@@ -234,7 +328,7 @@ fun AdminPeriodManagementScreen(
       }
     }
 
-    // Modal: Reopen Period with Mandatory Reason (BR-PERIOD-005)
+    // Modal: Reopen Period with Mandatory Reason
     if (reopeningPeriodTarget != null) {
       AlertDialog(
         onDismissRequest = { reopeningPeriodTarget = null },
@@ -249,11 +343,6 @@ fun AdminPeriodManagementScreen(
             Text(
               text = "Membuka kembali ${reopeningPeriodTarget!!.name} akan mengizinkan guru mengedit kembali setoran dan report card.",
               fontSize = 13.sp,
-              color = TextPrimary
-            )
-            Text(
-              text = "Sesuai aturan (BR-PERIOD-005), Admin WAJIB memasukkan alasan pembukaan kembali untuk dicatat dalam Audit Log resmi:",
-              fontSize = 12.sp,
               color = TextSecondary
             )
             OutlinedTextField(
@@ -263,38 +352,36 @@ fun AdminPeriodManagementScreen(
                 reopenReasonError = null
               },
               label = { Text("Alasan Pembukaan Kembali *") },
-              placeholder = { Text("Contoh: Koreksi nilai makhraj dan penambahan setoran santri pindahan") },
+              placeholder = { Text("Contoh: Perbaikan data nilai santri gelombang 1") },
               isError = reopenReasonError != null,
+              supportingText = {
+                if (reopenReasonError != null) {
+                  Text(reopenReasonError!!, color = StatusAlpha)
+                }
+              },
               modifier = Modifier
                 .fillMaxWidth()
-                .testTag("input_alasan_reopen"),
-              minLines = 2
+                .testTag("input_alasan_buka_kembali")
             )
-            if (reopenReasonError != null) {
-              Text(
-                text = reopenReasonError!!,
-                color = StatusAlpha,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-              )
-            }
           }
         },
         confirmButton = {
           Button(
             onClick = {
-              if (reopenReason.trim().length < 5) {
-                reopenReasonError = "Alasan wajib diisi minimal 5 karakter (BR-PERIOD-005)"
+              if (reopenReason.trim().isBlank()) {
+                reopenReasonError = "Alasan wajib diisi"
                 return@Button
               }
-              DataProvider.reopenPeriod(reopeningPeriodTarget!!.id, reopenReason.trim())
-              toastMessage = "Periode ${reopeningPeriodTarget!!.name} berhasil dibuka kembali. Alasan tercatat di Audit Log."
-              reopeningPeriodTarget = null
+              viewModel.reopenPeriod(reopeningPeriodTarget!!.id, reopenReason.trim()) { success ->
+                if (success) {
+                  reopeningPeriodTarget = null
+                }
+              }
             },
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
-            modifier = Modifier.testTag("btn_confirm_reopen_period")
+            modifier = Modifier.testTag("btn_konfirmasi_buka_kembali")
           ) {
-            Text("Konfirmasi Buka Periode", fontWeight = FontWeight.Bold)
+            Text("Konfirmasi Buka", fontWeight = FontWeight.Bold)
           }
         },
         dismissButton = {
@@ -305,42 +392,36 @@ fun AdminPeriodManagementScreen(
       )
     }
 
-    // Modal: Close Period Warning (#28)
+    // Modal: Close Period Confirmation
     if (closingPeriodTarget != null) {
-      val draftReportsCount = 56
       AlertDialog(
         onDismissRequest = { closingPeriodTarget = null },
         title = {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Warning, contentDescription = null, tint = StatusAlpha)
-            Text("Konfirmasi Tutup Periode", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Tutup Periode Ini?", fontWeight = FontWeight.Bold, fontSize = 16.sp)
           }
         },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-              text = "Apakah Anda yakin ingin menutup ${closingPeriodTarget!!.name}?",
-              fontWeight = FontWeight.SemiBold,
-              fontSize = 14.sp
-            )
-            Text(
-              text = "PERINGATAN: Masih terdapat $draftReportsCount Report Card berstatus Draft. Setelah periode ditutup, pengajar tidak dapat lagi menginput setoran baru.",
-              fontSize = 12.sp,
-              color = Color(0xFFB91C1C),
-              lineHeight = 16.sp
-            )
-          }
+          Text(
+            text = "Menutup periode ${closingPeriodTarget!!.name} akan mengunci penambahan & pengubahan data setoran serta rapor oleh guru. Tindakan ini dicatat dalam audit log.",
+            fontSize = 13.sp,
+            color = TextSecondary
+          )
         },
         confirmButton = {
           Button(
             onClick = {
-              DataProvider.closePeriod(closingPeriodTarget!!.id)
-              closingPeriodTarget = null
-              toastMessage = "Periode berhasil ditutup. Laporan tersimpan permanen."
+              viewModel.closePeriod(closingPeriodTarget!!.id, closingPeriodTarget!!.name) { success ->
+                if (success) {
+                  closingPeriodTarget = null
+                }
+              }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = StatusAlpha)
+            colors = ButtonDefaults.buttonColors(containerColor = StatusAlpha),
+            modifier = Modifier.testTag("btn_konfirmasi_tutup_periode")
           ) {
-            Text("Ya, Tetap Tutup", fontWeight = FontWeight.Bold)
+            Text("Ya, Tutup Periode", fontWeight = FontWeight.Bold)
           }
         },
         dismissButton = {
@@ -351,18 +432,20 @@ fun AdminPeriodManagementScreen(
       )
     }
 
-    // Modal: Add Period (#28)
+    // Modal: Create Period
     if (showCreateModal) {
       AlertDialog(
         onDismissRequest = { showCreateModal = false },
-        title = { Text("Tambah Periode Belajar Baru", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        title = {
+          Text("Tambah Periode Baru", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
               value = newPeriodName,
               onValueChange = { newPeriodName = it },
               label = { Text("Nama Periode *") },
-              placeholder = { Text("Contoh: Semester 2 — 2026/2027") },
+              placeholder = { Text("Contoh: Semester 1 — 2027/2028") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
             )
@@ -370,43 +453,45 @@ fun AdminPeriodManagementScreen(
             OutlinedTextField(
               value = newAcademicYear,
               onValueChange = { newAcademicYear = it },
-              label = { Text("Tahun Ajaran") },
+              label = { Text("Tahun Ajaran *") },
+              placeholder = { Text("Contoh: 2027/2028") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
             )
 
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              OutlinedTextField(
-                value = newStartDate,
-                onValueChange = { newStartDate = it },
-                label = { Text("Tanggal Mulai") },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-              )
-              OutlinedTextField(
-                value = newEndDate,
-                onValueChange = { newEndDate = it },
-                label = { Text("Tanggal Selesai") },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-              )
-            }
+            OutlinedTextField(
+              value = newStartDate,
+              onValueChange = { newStartDate = it },
+              label = { Text("Tanggal Mulai") },
+              placeholder = { Text("10 Januari 2027") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+              value = newEndDate,
+              onValueChange = { newEndDate = it },
+              label = { Text("Tanggal Selesai") },
+              placeholder = { Text("20 Juni 2027") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth()
+            )
           }
         },
         confirmButton = {
           Button(
             onClick = {
-              if (newPeriodName.isNotBlank()) {
-                DataProvider.addPeriod(newPeriodName, newAcademicYear, newStartDate, newEndDate)
-                newPeriodName = ""
-                showCreateModal = false
-                toastMessage = "Periode baru berhasil ditambahkan sebagai Draft."
+              if (newPeriodName.isNotBlank() && newAcademicYear.isNotBlank()) {
+                viewModel.createPeriod(newPeriodName, newAcademicYear, newStartDate, newEndDate) { success ->
+                  if (success) {
+                    newPeriodName = ""
+                    showCreateModal = false
+                  }
+                }
               }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary)
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            enabled = newPeriodName.isNotBlank() && newAcademicYear.isNotBlank()
           ) {
             Text("Simpan Periode", fontWeight = FontWeight.Bold)
           }

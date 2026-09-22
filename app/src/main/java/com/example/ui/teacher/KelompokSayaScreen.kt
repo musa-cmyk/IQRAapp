@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,24 +18,28 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
-import com.example.model.Group
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.firestore.GroupDocument
+import com.example.ui.common.UiState
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StatusBadge
-import com.example.ui.components.StudentAvatar
 import com.example.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KelompokSayaScreen(
   onNavigateToStudents: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  viewModel: TeacherGroupViewModel = viewModel()
 ) {
-  val groups = DataProvider.groups
-  val isPeriodClosed = DataProvider.currentPeriod.status == com.example.model.PeriodStatus.CLOSED
+  val activePeriodState by viewModel.activePeriodState.collectAsState()
+  val groupsState by viewModel.groupsState.collectAsState()
+  val availableStudentsState by viewModel.availableStudentsState.collectAsState()
+  val actionMessage by viewModel.actionMessage.collectAsState()
+  val errorMessage by viewModel.errorMessage.collectAsState()
+
   var showCreateModal by remember { mutableStateOf(false) }
   var showAddStudentsModal by remember { mutableStateOf(false) }
-  var selectedGroupForAdd by remember { mutableStateOf<Group?>(null) }
+  var selectedGroupForAdd by remember { mutableStateOf<GroupDocument?>(null) }
 
   // Create Group state
   var newGroupName by remember { mutableStateOf("") }
@@ -56,8 +59,15 @@ fun KelompokSayaScreen(
       contentPadding = PaddingValues(16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-      // Header & +Buat Kelompok CTA (#8)
+      // 1. Header
       item {
+        val periodName = when (val p = activePeriodState) {
+          is UiState.Success -> p.data?.name ?: "Periode Aktif"
+          is UiState.Empty -> "Tidak Ada Periode Aktif"
+          is UiState.Error -> "Gagal memuat periode"
+          is UiState.Loading -> "Memeriksa periode..."
+        }
+
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -71,13 +81,13 @@ fun KelompokSayaScreen(
               color = TextPrimary
             )
             Text(
-              text = "${DataProvider.currentPeriod.name}",
+              text = periodName,
               fontSize = 12.sp,
               color = TextSecondary
             )
           }
 
-          if (!isPeriodClosed) {
+          if (activePeriodState is UiState.Success) {
             Button(
               onClick = { showCreateModal = true },
               colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
@@ -88,133 +98,210 @@ fun KelompokSayaScreen(
               Spacer(modifier = Modifier.width(4.dp))
               Text("Buat Kelompok", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
-          } else {
-            Surface(
-              color = Color(0xFFF1F5F9),
-              shape = RoundedCornerShape(8.dp)
+          }
+        }
+      }
+
+      // Success notification toast
+      if (actionMessage != null) {
+        item {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = EmeraldLight),
+            border = BorderStroke(1.dp, EmeraldBorder)
+          ) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
               ) {
-                Icon(Icons.Default.Lock, contentDescription = null, tint = TextMuted, modifier = Modifier.size(14.dp))
-                Text("Periode Ditutup", fontSize = 11.sp, color = TextMuted, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = IslamicGreenPrimary)
+                Text(
+                  text = actionMessage!!,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = IslamicGreenDark
+                )
+              }
+              IconButton(
+                onClick = { viewModel.clearMessages() },
+                modifier = Modifier.size(24.dp)
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = IslamicGreenDark, modifier = Modifier.size(16.dp))
               }
             }
           }
         }
       }
 
-      // Group Cards list
-      if (groups.isEmpty()) {
+      // Error notification toast
+      if (errorMessage != null) {
         item {
-          EmptyStateCard(
-            title = "Anda belum memiliki Kelompok Tahsin.",
-            description = "Buat kelompok belajar untuk mulai mengelola dan membimbing santri tilawah Anda.",
-            actionLabel = "Buat Kelompok",
-            onAction = { showCreateModal = true }
-          )
-        }
-      } else {
-        items(groups) { group ->
           Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = AppSurface),
-            border = BorderStroke(1.dp, BorderSubtle)
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+            border = BorderStroke(1.dp, Color(0xFFFECACA))
           ) {
-            Column(
-              modifier = Modifier.padding(16.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                Column {
-                  Text(
-                    text = group.name,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                  )
-                  Text(
-                    text = "${group.studentCount} santri aktif",
-                    fontSize = 13.sp,
-                    color = TextSecondary
-                  )
-                }
-
-                StatusBadge(text = group.status, statusType = "ACTIVE")
-              }
-
-              Surface(
-                color = Color(0xFFF8FAF9),
-                shape = RoundedCornerShape(8.dp)
-              ) {
-                Row(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                  horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                  Text(
-                    text = "Periode: ${group.period}",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                  )
-                  Text(
-                    text = group.teacherName,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = IslamicGreenDark
-                  )
-                }
-              }
-
-              Divider(color = BorderSubtle, thickness = 0.5.dp)
-
-              Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
               ) {
-                OutlinedButton(
-                  onClick = onNavigateToStudents,
-                  shape = RoundedCornerShape(8.dp),
-                  colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenPrimary),
-                  border = BorderStroke(1.dp, IslamicGreenPrimary),
-                  modifier = Modifier.weight(1f)
-                ) {
-                  Text("Lihat Kelompok", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = StatusAlpha)
+                Text(
+                  text = errorMessage!!,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = StatusAlpha
+                )
+              }
+              IconButton(
+                onClick = { viewModel.clearMessages() },
+                modifier = Modifier.size(24.dp)
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = StatusAlpha, modifier = Modifier.size(16.dp))
+              }
+            }
+          }
+        }
+      }
 
-                if (!isPeriodClosed) {
-                  Button(
-                    onClick = {
-                      selectedGroupForAdd = group
-                      selectedStudentIds.clear()
-                      showAddStudentsModal = true
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = IslamicGreenDark),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1f)
+      // Active period check
+      when (val pState = activePeriodState) {
+        is UiState.Loading -> {
+          item {
+            Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+              CircularProgressIndicator(color = IslamicGreenPrimary)
+            }
+          }
+        }
+        is UiState.Empty -> {
+          item {
+            EmptyStateCard(
+              title = "Belum Ada Periode Aktif",
+              description = "Saat ini belum ada periode KBM yang dibuka oleh Admin. Pembuatan kelompok dan bimbingan akan aktif setelah Admin mengaktifkan periode."
+            )
+          }
+        }
+        is UiState.Error -> {
+          item {
+            EmptyStateCard(
+              title = "Gagal Memeriksa Periode",
+              description = pState.message
+            )
+          }
+        }
+        is UiState.Success -> {
+          // Display Groups based on groupsState
+          when (val gState = groupsState) {
+            is UiState.Loading -> {
+              item {
+                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                  CircularProgressIndicator(color = IslamicGreenPrimary)
+                }
+              }
+            }
+            is UiState.Empty -> {
+              item {
+                EmptyStateCard(
+                  title = "Anda belum memiliki Kelompok Tahsin",
+                  description = "Buat kelompok belajar untuk mulai mengelola dan membimbing santri tilawah Anda pada periode ini.",
+                  actionLabel = "Buat Kelompok",
+                  onAction = { showCreateModal = true }
+                )
+              }
+            }
+            is UiState.Error -> {
+              item {
+                EmptyStateCard(
+                  title = "Gagal Memuat Kelompok",
+                  description = gState.message
+                )
+              }
+            }
+            is UiState.Success -> {
+              items(gState.data) { itemUi ->
+                val group = itemUi.group
+                Card(
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = RoundedCornerShape(14.dp),
+                  colors = CardDefaults.cardColors(containerColor = AppSurface),
+                  border = BorderStroke(1.dp, BorderSubtle)
+                ) {
+                  Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                   ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("+ Tambah Siswa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                  }
-                } else {
-                  OutlinedButton(
-                    onClick = {},
-                    enabled = false,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1f)
-                  ) {
-                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Terkunci", fontSize = 12.sp)
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      Column {
+                        Text(
+                          text = group.name,
+                          fontSize = 17.sp,
+                          fontWeight = FontWeight.Bold,
+                          color = TextPrimary
+                        )
+                        Text(
+                          text = "${itemUi.studentCount} santri aktif",
+                          fontSize = 13.sp,
+                          color = TextSecondary
+                        )
+                      }
+
+                      StatusBadge(text = group.status, statusType = group.status)
+                    }
+
+                    HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
+
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                      OutlinedButton(
+                        onClick = onNavigateToStudents,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenPrimary),
+                        border = BorderStroke(1.dp, IslamicGreenPrimary),
+                        modifier = Modifier.weight(1f)
+                      ) {
+                        Text("Lihat Siswa", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                      }
+
+                      Button(
+                        onClick = {
+                          selectedGroupForAdd = group
+                          selectedStudentIds.clear()
+                          studentSearchQuery = ""
+                          showAddStudentsModal = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = IslamicGreenDark),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f)
+                      ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("+ Tambah Siswa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                      }
+                    }
                   }
                 }
               }
@@ -224,8 +311,9 @@ fun KelompokSayaScreen(
       }
     }
 
-    // Modal: Buat Kelompok (#9)
+    // Modal: Buat Kelompok
     if (showCreateModal) {
+      val activePeriodName = (activePeriodState as? UiState.Success)?.data?.name ?: ""
       AlertDialog(
         onDismissRequest = { showCreateModal = false },
         title = {
@@ -240,24 +328,16 @@ fun KelompokSayaScreen(
                 createGroupError = null
               },
               label = { Text("Nama Kelompok *") },
-              placeholder = { Text("Contoh: Tahsin 1C") },
+              placeholder = { Text("Contoh: Tahsin 1A, Tilawah Sore") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
-              value = DataProvider.currentPeriod.name,
+              value = activePeriodName,
               onValueChange = {},
               readOnly = true,
               label = { Text("Periode Aktif (Otomatis)") },
-              modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-              value = DataProvider.loggedInTeacher.name,
-              onValueChange = {},
-              readOnly = true,
-              label = { Text("Pembimbing (Otomatis)") },
               modifier = Modifier.fillMaxWidth()
             )
 
@@ -273,13 +353,16 @@ fun KelompokSayaScreen(
         confirmButton = {
           Button(
             onClick = {
-              if (newGroupName.isBlank()) {
+              if (newGroupName.trim().isBlank()) {
                 createGroupError = "Nama kelompok tidak boleh kosong"
                 return@Button
               }
-              DataProvider.addGroup(newGroupName)
-              newGroupName = ""
-              showCreateModal = false
+              viewModel.createGroup(newGroupName.trim()) { success ->
+                if (success) {
+                  newGroupName = ""
+                  showCreateModal = false
+                }
+              }
             },
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary)
           ) {
@@ -294,13 +377,8 @@ fun KelompokSayaScreen(
       )
     }
 
-    // Modal / Screen: Tambah Siswa (#10)
+    // Modal: Tambah Siswa ke Kelompok
     if (showAddStudentsModal && selectedGroupForAdd != null) {
-      val available = DataProvider.availableStudents.filter {
-        it.name.contains(studentSearchQuery, ignoreCase = true) ||
-          it.className.contains(studentSearchQuery, ignoreCase = true)
-      }
-
       AlertDialog(
         onDismissRequest = { showAddStudentsModal = false },
         title = {
@@ -321,71 +399,110 @@ fun KelompokSayaScreen(
             OutlinedTextField(
               value = studentSearchQuery,
               onValueChange = { studentSearchQuery = it },
-              placeholder = { Text("Cari nama siswa...") },
+              placeholder = { Text("Cari nama siswa atau kelas...") },
               leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
             )
 
-            LazyColumn(
-              modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false),
-              verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              items(available) { student ->
-                val isDisabled = student.hasAssignedTutor
-                val isChecked = selectedStudentIds.contains(student.id)
+            when (val studState = availableStudentsState) {
+              is UiState.Loading -> {
+                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                  CircularProgressIndicator(color = IslamicGreenPrimary)
+                }
+              }
+              is UiState.Empty -> {
+                Text(
+                  text = "Belum ada data santri aktif.",
+                  fontSize = 13.sp,
+                  color = TextSecondary,
+                  modifier = Modifier.padding(16.dp)
+                )
+              }
+              is UiState.Error -> {
+                Text(
+                  text = studState.message,
+                  fontSize = 13.sp,
+                  color = StatusAlpha,
+                  modifier = Modifier.padding(16.dp)
+                )
+              }
+              is UiState.Success -> {
+                val filtered = studState.data.filter {
+                  it.student.name.contains(studentSearchQuery, ignoreCase = true) ||
+                    it.student.className.contains(studentSearchQuery, ignoreCase = true)
+                }
 
-                Surface(
-                  onClick = {
-                    if (!isDisabled) {
-                      if (isChecked) selectedStudentIds.remove(student.id)
-                      else selectedStudentIds.add(student.id)
-                    }
-                  },
-                  shape = RoundedCornerShape(8.dp),
-                  color = if (isDisabled) Color(0xFFF1F5F9) else if (isChecked) EmeraldLight else Color.White,
-                  border = BorderStroke(1.dp, if (isChecked) IslamicGreenPrimary else BorderSubtle),
-                  modifier = Modifier.fillMaxWidth()
-                ) {
-                  Row(
+                if (filtered.isEmpty()) {
+                  Text(
+                    text = "Tidak ada santri yang sesuai pencarian.",
+                    fontSize = 13.sp,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(16.dp)
+                  )
+                } else {
+                  LazyColumn(
                     modifier = Modifier
                       .fillMaxWidth()
-                      .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                      .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                   ) {
-                    Checkbox(
-                      checked = isChecked,
-                      onCheckedChange = {
-                        if (!isDisabled) {
-                          if (it) selectedStudentIds.add(student.id)
-                          else selectedStudentIds.remove(student.id)
-                        }
-                      },
-                      enabled = !isDisabled
-                    )
+                    items(filtered) { item ->
+                      val isDisabled = item.isAssignedInPeriod
+                      val isChecked = selectedStudentIds.contains(item.student.id)
 
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text(
-                        text = student.name,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDisabled) TextMuted else TextPrimary
-                      )
-                      Text(
-                        text = "Kelas ${student.className}",
-                        fontSize = 12.sp,
-                        color = TextSecondary
-                      )
-                      if (isDisabled) {
-                        Text(
-                          text = "Sudah memiliki pembimbing (${student.tutorName})",
-                          fontSize = 11.sp,
-                          color = StatusUlang,
-                          fontWeight = FontWeight.Medium
-                        )
+                      Surface(
+                        onClick = {
+                          if (!isDisabled) {
+                            if (isChecked) selectedStudentIds.remove(item.student.id)
+                            else selectedStudentIds.add(item.student.id)
+                          }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isDisabled) Color(0xFFF1F5F9) else if (isChecked) EmeraldLight else Color.White,
+                        border = BorderStroke(1.dp, if (isChecked) IslamicGreenPrimary else BorderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                      ) {
+                        Row(
+                          modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                          Checkbox(
+                            checked = isChecked,
+                            onCheckedChange = {
+                              if (!isDisabled) {
+                                if (it) selectedStudentIds.add(item.student.id)
+                                else selectedStudentIds.remove(item.student.id)
+                              }
+                            },
+                            enabled = !isDisabled
+                          )
+
+                          Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                              text = item.student.name,
+                              fontSize = 14.sp,
+                              fontWeight = FontWeight.SemiBold,
+                              color = if (isDisabled) TextMuted else TextPrimary
+                            )
+                            Text(
+                              text = "Kelas ${item.student.className}",
+                              fontSize = 12.sp,
+                              color = TextSecondary
+                            )
+                            if (isDisabled) {
+                              Text(
+                                text = "Sudah memiliki pembimbing aktif pada periode ini",
+                                fontSize = 11.sp,
+                                color = StatusUlang,
+                                fontWeight = FontWeight.Medium
+                              )
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -397,8 +514,14 @@ fun KelompokSayaScreen(
         confirmButton = {
           Button(
             onClick = {
-              DataProvider.addStudentsToGroup(selectedGroupForAdd!!.id, selectedStudentIds.toList())
-              showAddStudentsModal = false
+              viewModel.assignStudentsToGroup(
+                groupId = selectedGroupForAdd!!.id,
+                studentIds = selectedStudentIds.toList()
+              ) { success ->
+                if (success) {
+                  showAddStudentsModal = false
+                }
+              }
             },
             enabled = selectedStudentIds.isNotEmpty(),
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),

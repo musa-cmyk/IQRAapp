@@ -13,6 +13,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,9 +43,13 @@ fun TeacherHomeScreen(
   modifier: Modifier = Modifier
 ) {
   val teacher = DataProvider.loggedInTeacher
-  val activePeriod = DataProvider.currentPeriod
+  // TODO: Transitional - Setoran and Materials remain in DataProvider for Batch 2C
   val recentSetoran = DataProvider.setoranHistory.take(4)
   val materials = DataProvider.materials.take(4)
+
+  val periodRepository = remember { com.example.data.repository.PeriodRepository() }
+  val activePeriodDoc by periodRepository.observeActivePeriod().collectAsState(initial = null)
+  val hasActivePeriod = activePeriodDoc != null && activePeriodDoc!!.status == com.example.model.firestore.PeriodDocStatus.ACTIVE.name
 
   LazyColumn(
     modifier = modifier
@@ -69,7 +76,7 @@ fun TeacherHomeScreen(
             verticalAlignment = Alignment.CenterVertically
           ) {
             Surface(
-              color = EmeraldLight,
+              color = if (hasActivePeriod) EmeraldLight else Color(0xFFFEF2F2),
               shape = RoundedCornerShape(8.dp)
             ) {
               Row(
@@ -80,28 +87,27 @@ fun TeacherHomeScreen(
                 Icon(
                   Icons.Outlined.CalendarToday,
                   contentDescription = null,
-                  tint = IslamicGreenPrimary,
+                  tint = if (hasActivePeriod) IslamicGreenPrimary else StatusAlpha,
                   modifier = Modifier.size(12.dp)
                 )
                 Text(
-                  text = activePeriod.name,
+                  text = if (hasActivePeriod) activePeriodDoc!!.name else "Belum Ada Periode Aktif",
                   fontSize = 11.sp,
                   fontWeight = FontWeight.SemiBold,
-                  color = IslamicGreenDark
+                  color = if (hasActivePeriod) IslamicGreenDark else StatusAlpha
                 )
               }
             }
 
-            val isClosed = activePeriod.status == com.example.model.PeriodStatus.CLOSED
             Surface(
-              color = if (isClosed) Color(0xFFFEF2F2) else Color(0xFFEFF6FF),
+              color = if (hasActivePeriod) Color(0xFFEFF6FF) else Color(0xFFFEF2F2),
               shape = RoundedCornerShape(8.dp)
             ) {
               Text(
-                text = if (isClosed) "Periode Ditutup" else "KBM Aktif",
+                text = if (hasActivePeriod) "KBM Aktif" else "Tidak Aktif",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isClosed) StatusAlpha else Color(0xFF1D4ED8),
+                color = if (hasActivePeriod) Color(0xFF1D4ED8) else StatusAlpha,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
               )
             }

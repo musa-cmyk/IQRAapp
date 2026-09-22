@@ -9,15 +9,18 @@ import com.example.model.*
 /**
  * TRANSITIONAL PROTOTYPE DATA ONLY (BATCH 1 / EARLY UI PROTOTYPE)
  *
- * ATTENTION:
- * - This object contains in-memory mock/demo state used strictly by transitional Compose screens.
- * - DO NOT seed production Firestore with this demo data.
- * - DO NOT add new production features to this class.
- * - Production repositories under com.example.data.repository are authoritative for Cloud Firestore.
- * - Existing screens will be migrated to the production repository layer incrementally in Batch 2B+.
+ * MIGRATION STATUS (BATCH 2B):
+ * - Period, Student, Group, and StudentAssignment have been migrated to Firestore repositories:
+ *   - PeriodRepository
+ *   - StudentRepository
+ *   - GroupRepository
+ *   - StudentAssignmentRepository
+ * - DO NOT USE DataProvider for periods, students, groups, or student assignments.
+ * - Remaining mock domains (Setoran, Report Cards, Materials) will be migrated in Batch 2C.
+ * - DO NOT delete DataProvider yet as remaining transitional features rely on it.
  */
 object DataProvider {
-  // Active Period
+  // TODO: Transitional - Migrated in Batch 2B. Retained for unmigrated Setoran/ReportCard screens.
   var currentPeriod by mutableStateOf(
     Period(
       id = "P1",
