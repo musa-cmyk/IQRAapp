@@ -27,24 +27,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.DataProvider
-import com.example.model.Teacher
-import com.example.model.TeacherStatus
+import com.example.data.auth.AuthRepository
+import com.example.data.auth.AuthResult
+import com.example.model.UserProfile
 import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
-  onLoginAsTeacher: (Teacher) -> Unit,
-  onLoginAsAdmin: () -> Unit,
+  onLoginSuccess: (UserProfile) -> Unit,
   onNavigateToRegister: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  authRepository: AuthRepository = remember { AuthRepository() }
 ) {
-  var selectedRoleTab by remember { mutableStateOf("GURU") } // "GURU" or "ADMIN"
-  var email by remember { mutableStateOf("nurul@sekolah.sch.id") }
-  var password by remember { mutableStateOf("123456") }
+  var selectedRoleTab by remember { mutableStateOf("GURU") } // Visual contextual tab only
+  var email by remember { mutableStateOf("") }
+  var password by remember { mutableStateOf("") }
   var isPasswordVisible by remember { mutableStateOf(false) }
+
+  var isLoading by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf<String?>(null) }
 
+  val coroutineScope = rememberCoroutineScope()
   val scrollState = rememberScrollState()
 
   Box(
@@ -62,7 +66,7 @@ fun LoginScreen(
     ) {
       Spacer(modifier = Modifier.height(16.dp))
 
-      // App Logo with original adaptive icon styling
+      // App Logo
       Box(
         modifier = Modifier
           .size(72.dp)
@@ -97,9 +101,9 @@ fun LoginScreen(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
       )
 
-      Spacer(modifier = Modifier.height(28.dp))
+      Spacer(modifier = Modifier.height(24.dp))
 
-      // Role Selection Tab
+      // Contextual Role Tab (Visual only: actual authorization is strictly determined by Firestore)
       Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -117,9 +121,8 @@ fun LoginScreen(
               .height(42.dp)
               .clip(RoundedCornerShape(8.dp))
               .background(if (selectedRoleTab == "GURU") IslamicGreenPrimary else Color.Transparent)
-              .clickable {
+              .clickable(enabled = !isLoading) {
                 selectedRoleTab = "GURU"
-                email = "nurul@sekolah.sch.id"
                 errorMessage = null
               }
               .testTag("tab_login_guru"),
@@ -150,9 +153,8 @@ fun LoginScreen(
               .height(42.dp)
               .clip(RoundedCornerShape(8.dp))
               .background(if (selectedRoleTab == "ADMIN") IslamicGreenPrimary else Color.Transparent)
-              .clickable {
+              .clickable(enabled = !isLoading) {
                 selectedRoleTab = "ADMIN"
-                email = "admin@sekolah.sch.id"
                 errorMessage = null
               }
               .testTag("tab_login_admin"),
@@ -229,6 +231,7 @@ fun LoginScreen(
               Icon(Icons.Outlined.Email, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
             },
             singleLine = true,
+            enabled = !isLoading,
             modifier = Modifier
               .fillMaxWidth()
               .testTag("input_login_email")
@@ -256,6 +259,7 @@ fun LoginScreen(
             },
             visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             singleLine = true,
+            enabled = !isLoading,
             modifier = Modifier
               .fillMaxWidth()
               .testTag("input_login_password")
@@ -265,32 +269,43 @@ fun LoginScreen(
 
           Button(
             onClick = {
+              if (isLoading) return@Button
               if (email.isBlank() || password.isBlank()) {
                 errorMessage = "Email dan kata sandi tidak boleh kosong"
                 return@Button
               }
 
-              if (selectedRoleTab == "ADMIN") {
-                onLoginAsAdmin()
-              } else {
-                // Check teacher in DataProvider
-                val teacher = DataProvider.teachers.find { it.email.equals(email.trim(), ignoreCase = true) }
-                if (teacher != null) {
-                  if (teacher.status == TeacherStatus.ACTIVE) {
-                    onLoginAsTeacher(teacher)
-                  } else if (teacher.status == TeacherStatus.PENDING) {
-                    errorMessage = "Akun pengajar Anda (${teacher.name}) masih berstatus MENUNGGU PERSETUJUAN admin sekolah."
-                  } else {
-                    errorMessage = "Status akun pengajar Anda tidak aktif (${teacher.status.name}). Hubungi admin sekolah."
+              coroutineScope.launch {
+                isLoading = true
+                errorMessage = null
+
+                when (val result = authRepository.signIn(email, password)) {
+                  is AuthResult.Success -> {
+                    isLoading = false
+                    val profile = result.data
+
+                    // Role validation:
+                    // If user tried to log in through the Admin tab, verify they actually have ADMIN role
+                    if (selectedRoleTab == "ADMIN" && !profile.isAdmin) {
+                      authRepository.signOut()
+                      errorMessage = "Akses ditolak. Akun Anda terdaftar sebagai Pengajar, bukan Administrator."
+                      return@launch
+                    }
+
+                    // Strict access granted by authoritative profile
+                    onLoginSuccess(profile)
                   }
-                } else {
-                  // If not found in mock list, log in with default active teacher
-                  val activeTeacher = DataProvider.teachers.firstOrNull { it.status == TeacherStatus.ACTIVE }
-                    ?: DataProvider.loggedInTeacher
-                  onLoginAsTeacher(activeTeacher)
+                  is AuthResult.Error -> {
+                    isLoading = false
+                    errorMessage = result.message
+                  }
+                  else -> {
+                    isLoading = false
+                  }
                 }
               }
             },
+            enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
@@ -298,49 +313,17 @@ fun LoginScreen(
               .height(48.dp)
               .testTag("btn_submit_login")
           ) {
-            Text(
-              text = if (selectedRoleTab == "GURU") "Masuk sebagai Guru" else "Masuk sebagai Administrator",
-              fontWeight = FontWeight.Bold,
-              fontSize = 14.sp
-            )
-          }
-
-          // Demo quick login helpers
-          if (selectedRoleTab == "GURU") {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(
-                text = "Pilih akun demo: ",
-                fontSize = 11.sp,
-                color = TextSecondary
+            if (isLoading) {
+              CircularProgressIndicator(
+                color = Color.White,
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.dp
               )
+            } else {
               Text(
-                text = "Ustadzah Nurul",
-                fontSize = 11.sp,
+                text = if (selectedRoleTab == "GURU") "Masuk sebagai Guru" else "Masuk sebagai Administrator",
                 fontWeight = FontWeight.Bold,
-                color = IslamicGreenPrimary,
-                modifier = Modifier
-                  .clickable {
-                    email = "nurul@sekolah.sch.id"
-                    password = "demo"
-                  }
-                  .padding(4.dp)
-              )
-              Text("•", fontSize = 11.sp, color = TextMuted)
-              Text(
-                text = "Ust. Zulkifli (Pending)",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = StatusPending,
-                modifier = Modifier
-                  .clickable {
-                    email = "zulkifli@sekolah.sch.id"
-                    password = "demo"
-                  }
-                  .padding(4.dp)
+                fontSize = 14.sp
               )
             }
           }
@@ -365,7 +348,7 @@ fun LoginScreen(
           fontWeight = FontWeight.Bold,
           color = IslamicGreenPrimary,
           modifier = Modifier
-            .clickable { onNavigateToRegister() }
+            .clickable(enabled = !isLoading) { onNavigateToRegister() }
             .testTag("btn_to_registration")
         )
       }

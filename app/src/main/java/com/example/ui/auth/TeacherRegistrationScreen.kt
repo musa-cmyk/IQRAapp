@@ -18,24 +18,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
+import com.example.data.auth.AuthRepository
+import com.example.data.auth.AuthResult
 import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun TeacherRegistrationScreen(
-  onRegistrationSuccess: () -> Unit,
   onSwitchToLogin: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  authRepository: AuthRepository = remember { AuthRepository() }
 ) {
   var name by remember { mutableStateOf("") }
   var nip by remember { mutableStateOf("") }
   var email by remember { mutableStateOf("") }
   var phone by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
+  var isPasswordVisible by remember { mutableStateOf(false) }
+
+  var isLoading by remember { mutableStateOf(false) }
+  var errorMessage by remember { mutableStateOf<String?>(null) }
   var isSubmittedPending by remember { mutableStateOf(false) }
+
+  val coroutineScope = rememberCoroutineScope()
 
   Box(
     modifier = modifier
@@ -43,7 +52,7 @@ fun TeacherRegistrationScreen(
       .background(AppBackground)
   ) {
     if (isSubmittedPending) {
-      // Pending State Screen (#6)
+      // Pending State Screen
       Column(
         modifier = Modifier
           .fillMaxSize()
@@ -77,11 +86,21 @@ fun TeacherRegistrationScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
+          text = "Akun Anda menunggu persetujuan Administrator.",
+          fontSize = 15.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = IslamicGreenDark,
+          textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
           text = "Akun Anda sedang dalam proses verifikasi oleh Administrator Sekolah. Kami akan memberitahukan setelah pendaftaran Anda disetujui.",
-          fontSize = 14.sp,
+          fontSize = 13.sp,
           color = TextSecondary,
           textAlign = TextAlign.Center,
-          lineHeight = 20.sp
+          lineHeight = 18.sp
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -94,20 +113,26 @@ fun TeacherRegistrationScreen(
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Nama Pendaftar: $name", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("NIP: $nip", fontSize = 12.sp, color = TextSecondary)
             Text("Email: $email", fontSize = 12.sp, color = TextSecondary)
-            Text("Status Akun: MENUNGGU PERSETUJUAN", fontSize = 12.sp, color = StatusPending, fontWeight = FontWeight.Bold)
+            Text("No. WhatsApp: $phone", fontSize = 12.sp, color = TextSecondary)
+            Text("Peran yang Diminta: Pengajar (TEACHER)", fontSize = 12.sp, color = TextSecondary)
+            Text("Status Akun: MENUNGGU PERSETUJUAN (PENDING)", fontSize = 12.sp, color = StatusPending, fontWeight = FontWeight.Bold)
           }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-          onClick = onRegistrationSuccess,
+          onClick = onSwitchToLogin,
           colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
           shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("btn_back_to_login_pending")
         ) {
-          Text("Masuk ke Beranda Demo", fontWeight = FontWeight.Bold)
+          Text("Kembali ke Halaman Login", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
       }
     } else {
@@ -148,12 +173,34 @@ fun TeacherRegistrationScreen(
               modifier = Modifier.padding(18.dp),
               verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+              if (errorMessage != null) {
+                Surface(
+                  color = Color(0xFFFEF2F2),
+                  shape = RoundedCornerShape(8.dp),
+                  border = BorderStroke(1.dp, Color(0xFFFECACA)),
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                  ) {
+                    Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = StatusAlpha, modifier = Modifier.size(16.dp))
+                    Text(errorMessage!!, fontSize = 12.sp, color = StatusAlpha, fontWeight = FontWeight.Medium)
+                  }
+                }
+              }
+
               OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = {
+                  name = it
+                  errorMessage = null
+                },
                 label = { Text("Nama Lengkap & Gelar *") },
                 placeholder = { Text("Contoh: Ustadzah Nurul, S.Pd.I") },
                 singleLine = true,
+                enabled = !isLoading,
                 modifier = Modifier
                   .fillMaxWidth()
                   .testTag("reg_input_name")
@@ -161,19 +208,29 @@ fun TeacherRegistrationScreen(
 
               OutlinedTextField(
                 value = nip,
-                onValueChange = { nip = it },
+                onValueChange = {
+                  nip = it
+                  errorMessage = null
+                },
                 label = { Text("NIP / Nomor Induk Guru *") },
                 placeholder = { Text("Contoh: 199208152020012014") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !isLoading,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("reg_input_nip")
               )
 
               OutlinedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {
+                  email = it
+                  errorMessage = null
+                },
                 label = { Text("Alamat Email Sekolah *") },
                 placeholder = { Text("nama@school.sch.id") },
                 singleLine = true,
+                enabled = !isLoading,
                 modifier = Modifier
                   .fillMaxWidth()
                   .testTag("reg_input_email")
@@ -181,31 +238,72 @@ fun TeacherRegistrationScreen(
 
               OutlinedTextField(
                 value = phone,
-                onValueChange = { phone = it },
+                onValueChange = {
+                  phone = it
+                  errorMessage = null
+                },
                 label = { Text("Nomor WhatsApp Aktif *") },
                 placeholder = { Text("0812-3456-7890") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !isLoading,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("reg_input_phone")
               )
 
               OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
-                label = { Text("Kata Sandi *") },
-                visualTransformation = PasswordVisualTransformation(),
+                onValueChange = {
+                  password = it
+                  errorMessage = null
+                },
+                label = { Text("Kata Sandi (Min. 6 Karakter) *") },
+                leadingIcon = {
+                  Icon(Icons.Outlined.Lock, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                },
+                trailingIcon = {
+                  IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
+                    Icon(
+                      if (isPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                      contentDescription = if (isPasswordVisible) "Sembunyikan sandi" else "Tampilkan sandi",
+                      tint = TextSecondary,
+                      modifier = Modifier.size(18.dp)
+                    )
+                  }
+                },
+                visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !isLoading,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("reg_input_password")
               )
 
               Spacer(modifier = Modifier.height(4.dp))
 
               Button(
                 onClick = {
-                  if (name.isNotBlank() && email.isNotBlank()) {
-                    DataProvider.registerTeacher(name, nip, email, phone)
-                    isSubmittedPending = true
+                  if (isLoading) return@Button
+                  errorMessage = null
+
+                  coroutineScope.launch {
+                    isLoading = true
+                    when (val result = authRepository.registerTeacher(name, nip, email, phone, password)) {
+                      is AuthResult.Success -> {
+                        isLoading = false
+                        isSubmittedPending = true
+                      }
+                      is AuthResult.Error -> {
+                        isLoading = false
+                        errorMessage = result.message
+                      }
+                      else -> {
+                        isLoading = false
+                      }
+                    }
                   }
                 },
+                enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
@@ -213,7 +311,15 @@ fun TeacherRegistrationScreen(
                   .height(48.dp)
                   .testTag("btn_kirim_registrasi")
               ) {
-                Text("Kirim Pendaftaran", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (isLoading) {
+                  CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp
+                  )
+                } else {
+                  Text("Kirim Pendaftaran", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
               }
 
               Row(
@@ -231,7 +337,7 @@ fun TeacherRegistrationScreen(
                   fontWeight = FontWeight.Bold,
                   color = IslamicGreenPrimary,
                   modifier = Modifier
-                    .clickable { onSwitchToLogin() }
+                    .clickable(enabled = !isLoading) { onSwitchToLogin() }
                     .testTag("btn_back_to_login")
                 )
               }

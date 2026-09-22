@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isActiveAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData(request.auth.uid).role == 'ADMIN' &&
+        getUserData(request.auth.uid).status == 'ACTIVE';
+    }
+
+    match /users/{userId} {
+      // Allow read if user is accessing their own profile or if the requester is an active Admin
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isActiveAdmin());
+
+      // New teacher registration:
+      // 1. Can only create own document (request.auth.uid == userId)
+      // 2. Must strictly set role == 'TEACHER'
+      // 3. Must strictly set status == 'PENDING'
+      // 4. Cannot register as ADMIN or ACTIVE
+      allow create: if isAuthenticated() &&
+        request.auth.uid == userId &&
+        request.resource.data.uid == userId &&
+        request.resource.data.role == 'TEACHER' &&
+        request.resource.data.status == 'PENDING';
+
+      // Update rules:
+      // 1. Active Admin can update status, role, and details of any user
+      // 2. Regular teacher can only update their own non-sensitive profile fields
+      //    and MUST NOT change role or status (no self-promotion)
+      allow update: if isAuthenticated() && (
+        isActiveAdmin() ||
+        (
+          request.auth.uid == userId &&
+          request.resource.data.role == resource.data.role &&
+          request.resource.data.status == resource.data.status
+        )
+      );
+
+      // Hard deletion is prohibited to preserve historical identity and audit trails
+      allow delete: if false;
+    }
+  }
+}

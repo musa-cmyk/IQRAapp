@@ -20,20 +20,67 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DataProvider
+import com.example.data.user.UserRepository
 import com.example.model.Teacher
 import com.example.model.TeacherStatus
 import com.example.ui.components.SimpleBarChart
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.StudentAvatar
 import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminTeacherManagementScreen(
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  userRepository: UserRepository = remember { UserRepository() }
 ) {
   var selectedTab by remember { mutableStateOf("Pending") }
   val teachers = DataProvider.teachers
+  val coroutineScope = rememberCoroutineScope()
+
+  // Sync teachers registered in Firestore
+  val firestoreTeachers by userRepository.observeAllTeachers().collectAsState(initial = emptyList())
+  LaunchedEffect(firestoreTeachers) {
+    firestoreTeachers.forEach { ft ->
+      val idx = DataProvider.teachers.indexOfFirst {
+        it.id == ft.uid || it.email.equals(ft.email, ignoreCase = true)
+      }
+      val mappedStatus = when (ft.status.uppercase()) {
+        "ACTIVE" -> TeacherStatus.ACTIVE
+        "PENDING" -> TeacherStatus.PENDING
+        "REJECTED" -> TeacherStatus.REJECTED
+        "INACTIVE" -> TeacherStatus.INACTIVE
+        else -> TeacherStatus.PENDING
+      }
+      if (idx != -1) {
+        val existing = DataProvider.teachers[idx]
+        DataProvider.teachers[idx] = existing.copy(
+          id = ft.uid,
+          name = ft.name.ifBlank { existing.name },
+          email = ft.email,
+          nip = ft.nip.ifBlank { existing.nip },
+          phone = ft.phone.ifBlank { existing.phone },
+          status = mappedStatus
+        )
+      } else {
+        DataProvider.teachers.add(
+          Teacher(
+            id = ft.uid,
+            name = ft.name,
+            email = ft.email,
+            status = mappedStatus,
+            registeredDate = "Terdaftar",
+            groupsCount = 0,
+            studentsCount = 0,
+            setoranCount = 0,
+            activeDays = 0,
+            lastActivity = if (mappedStatus == TeacherStatus.PENDING) "Menunggu Verifikasi" else "Aktif"
+          )
+        )
+      }
+    }
+  }
 
   var selectedTeacherForDetail by remember { mutableStateOf<Teacher?>(null) }
   var showSubstituteModal by remember { mutableStateOf(false) }
@@ -245,7 +292,12 @@ fun AdminTeacherManagementScreen(
                   }
 
                   Button(
-                    onClick = { DataProvider.approveTeacher(teacher.id) },
+                    onClick = {
+                      coroutineScope.launch {
+                        userRepository.updateUserStatus(teacher.id, "ACTIVE")
+                      }
+                      DataProvider.approveTeacher(teacher.id)
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
@@ -370,6 +422,9 @@ fun AdminTeacherManagementScreen(
             if (t.status == TeacherStatus.ACTIVE) {
               OutlinedButton(
                 onClick = {
+                  coroutineScope.launch {
+                    userRepository.updateUserStatus(t.id, "INACTIVE")
+                  }
                   DataProvider.deactivateTeacher(t.id)
                   selectedTeacherForDetail = null
                 },
@@ -514,8 +569,14 @@ fun AdminTeacherManagementScreen(
           Button(
             onClick = {
               val reason = if (rejectReason.isNotBlank()) rejectReason.trim() else "Berkas belum memenuhi syarat kualifikasi"
-              DataProvider.rejectTeacher(rejectingTeacherTarget!!.id, reason)
-              substituteSuccessMessage = "Pendaftaran ${rejectingTeacherTarget!!.name} telah ditolak dan dicatat di Audit Log."
+              val targetTeacher = rejectingTeacherTarget
+              if (targetTeacher != null) {
+                coroutineScope.launch {
+                  userRepository.updateUserStatus(targetTeacher.id, "REJECTED")
+                }
+                DataProvider.rejectTeacher(targetTeacher.id, reason)
+                substituteSuccessMessage = "Pendaftaran ${targetTeacher.name} telah ditolak dan dicatat di Audit Log."
+              }
               rejectingTeacherTarget = null
             },
             colors = ButtonDefaults.buttonColors(containerColor = StatusAlpha),

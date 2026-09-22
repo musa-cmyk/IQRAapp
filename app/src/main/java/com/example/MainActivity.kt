@@ -28,6 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DataProvider
+import com.example.data.auth.AuthRepository
+import com.example.data.user.UserRepository
+import com.example.model.UserProfile
 import com.example.ui.admin.*
 import com.example.ui.auth.LoginScreen
 import com.example.ui.auth.TeacherRegistrationScreen
@@ -61,15 +64,19 @@ enum class AdminTab {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IqraAppRoot() {
-  // Authentication & Role State
-  var isLoggedIn by remember { mutableStateOf(false) }
-  var currentRole by remember { mutableStateOf(UserRole.TEACHER) }
+  val authRepository = remember { AuthRepository() }
+  val userRepository = remember { UserRepository() }
+
+  // Authentication & Profile State
+  var isCheckingSession by remember { mutableStateOf(true) }
+  var currentUserProfile by remember { mutableStateOf<UserProfile?>(null) }
+  var sessionNotice by remember { mutableStateOf<String?>(null) }
+  var showRegistrationScreen by remember { mutableStateOf(false) }
 
   // Teacher navigation state
   var teacherTab by remember { mutableStateOf(TeacherTab.HOME) }
   var activeStudentDetailId by remember { mutableStateOf<String?>(null) }
   var activeReportCardStudentId by remember { mutableStateOf<String?>(null) }
-  var showRegistrationScreen by remember { mutableStateOf(false) }
 
   // Admin navigation state
   var adminTab by remember { mutableStateOf(AdminTab.DASHBOARD) }
@@ -78,37 +85,176 @@ fun IqraAppRoot() {
   // Scenario Quick Guide Sheet
   var showScenarioModal by remember { mutableStateOf(false) }
 
-  // If not logged in and not registering, show LoginScreen
-  if (!isLoggedIn) {
+  val coroutineScope = rememberCoroutineScope()
+
+  // 1. Session restore on startup (AC-07)
+  LaunchedEffect(Unit) {
+    try {
+      val restored = authRepository.restoreSession()
+      if (restored != null && restored.isActive) {
+        currentUserProfile = restored
+        if (restored.isTeacher) {
+          val existing = DataProvider.teachers.find {
+            it.email.equals(restored.email, ignoreCase = true) || it.id == restored.uid
+          }
+          DataProvider.loggedInTeacher = existing ?: restored.toTeacher()
+        }
+      } else {
+        currentUserProfile = null
+      }
+    } catch (_: Exception) {
+      currentUserProfile = null
+    } finally {
+      isCheckingSession = false
+    }
+  }
+
+  // 2. Real-time Firestore Profile Observer (AC-08)
+  val activeUid = currentUserProfile?.uid
+  LaunchedEffect(activeUid) {
+    if (activeUid != null) {
+      userRepository.observeUserProfile(activeUid).collect { updatedProfile ->
+        if (updatedProfile == null) {
+          authRepository.signOut()
+          currentUserProfile = null
+          sessionNotice = "Akun tidak lagi terdaftar dalam sistem. Sesi berakhir."
+        } else if (!updatedProfile.isActive) {
+          authRepository.signOut()
+          currentUserProfile = null
+          sessionNotice = when {
+            updatedProfile.isInactive -> "Akun Anda telah dinonaktifkan oleh Administrator."
+            updatedProfile.isRejected -> "Pendaftaran akun Anda tidak disetujui oleh Administrator."
+            updatedProfile.isPending -> "Akun Anda sedang dalam status Menunggu Verifikasi."
+            else -> "Status akun tidak aktif. Sesi diakhiri."
+          }
+        } else {
+          currentUserProfile = updatedProfile
+          if (updatedProfile.isTeacher) {
+            val existing = DataProvider.teachers.find {
+              it.email.equals(updatedProfile.email, ignoreCase = true) || it.id == updatedProfile.uid
+            }
+            DataProvider.loggedInTeacher = existing ?: updatedProfile.toTeacher()
+          }
+        }
+      }
+    }
+  }
+
+  fun performLogout() {
+    authRepository.signOut()
+    currentUserProfile = null
+    activeStudentDetailId = null
+    activeReportCardStudentId = null
+    showPdfPreview = false
+  }
+
+  // 3. Splash / Session Checking Loading State
+  if (isCheckingSession) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(AppBackground),
+      contentAlignment = Alignment.Center
+    ) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+      ) {
+        Box(
+          modifier = Modifier
+            .size(72.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF166534)),
+          contentAlignment = Alignment.Center
+        ) {
+          Image(
+            painter = painterResource(id = R.drawable.iqra_icon_1789912466269),
+            contentDescription = "Logo IQRAapp",
+            modifier = Modifier
+              .size(54.dp)
+              .clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Fit
+          )
+        }
+        Text(
+          text = "IQRAapp",
+          fontSize = 24.sp,
+          fontWeight = FontWeight.Bold,
+          color = TextPrimary
+        )
+        Text(
+          text = "Memeriksa sesi autentikasi...",
+          fontSize = 13.sp,
+          color = TextSecondary
+        )
+        CircularProgressIndicator(
+          color = IslamicGreenPrimary,
+          modifier = Modifier.size(28.dp),
+          strokeWidth = 2.5.dp
+        )
+      }
+    }
+    return
+  }
+
+  // 4. If not logged in and not registering, show LoginScreen
+  if (currentUserProfile == null) {
     if (showRegistrationScreen) {
       TeacherRegistrationScreen(
-        onRegistrationSuccess = {
-          showRegistrationScreen = false
-        },
+        authRepository = authRepository,
         onSwitchToLogin = {
           showRegistrationScreen = false
         }
       )
     } else {
-      LoginScreen(
-        onLoginAsTeacher = { teacher ->
-          DataProvider.loggedInTeacher = teacher
-          currentRole = UserRole.TEACHER
-          isLoggedIn = true
-          teacherTab = TeacherTab.HOME
-        },
-        onLoginAsAdmin = {
-          currentRole = UserRole.ADMIN
-          isLoggedIn = true
-          adminTab = AdminTab.DASHBOARD
-        },
-        onNavigateToRegister = {
-          showRegistrationScreen = true
+      Column(modifier = Modifier.fillMaxSize()) {
+        if (sessionNotice != null) {
+          Surface(
+            color = Color(0xFFFEF2F2),
+            border = BorderStroke(1.dp, Color(0xFFFECACA)),
+            modifier = Modifier.fillMaxWidth().statusBarsPadding()
+          ) {
+            Row(
+              modifier = Modifier.padding(14.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Icon(Icons.Default.Info, contentDescription = null, tint = StatusAlpha, modifier = Modifier.size(18.dp))
+              Text(sessionNotice!!, fontSize = 13.sp, color = StatusAlpha, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+              IconButton(onClick = { sessionNotice = null }, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Tutup", tint = StatusAlpha, modifier = Modifier.size(16.dp))
+              }
+            }
+          }
         }
-      )
+        LoginScreen(
+          authRepository = authRepository,
+          onLoginSuccess = { profile ->
+            sessionNotice = null
+            currentUserProfile = profile
+            if (profile.isAdmin) {
+              adminTab = AdminTab.DASHBOARD
+            } else {
+              val existing = DataProvider.teachers.find {
+                it.email.equals(profile.email, ignoreCase = true) || it.id == profile.uid
+              }
+              DataProvider.loggedInTeacher = existing ?: profile.toTeacher()
+              teacherTab = TeacherTab.HOME
+            }
+          },
+          onNavigateToRegister = {
+            sessionNotice = null
+            showRegistrationScreen = true
+          },
+          modifier = Modifier.weight(1f)
+        )
+      }
     }
     return
   }
+
+  // Authoritative Role strictly derived from Firestore UserProfile
+  val currentRole = if (currentUserProfile!!.isAdmin) UserRole.ADMIN else UserRole.TEACHER
 
   Scaffold(
     topBar = {
@@ -210,12 +356,7 @@ fun IqraAppRoot() {
 
               // Logout button in header
               IconButton(
-                onClick = {
-                  isLoggedIn = false
-                  activeStudentDetailId = null
-                  activeReportCardStudentId = null
-                  showPdfPreview = false
-                },
+                onClick = { performLogout() },
                 modifier = Modifier
                   .size(32.dp)
                   .background(Color(0xFFF1F5F9), CircleShape)
@@ -342,12 +483,7 @@ fun IqraAppRoot() {
         .padding(paddingValues)
     ) {
       if (currentRole == UserRole.TEACHER) {
-        if (showRegistrationScreen) {
-          TeacherRegistrationScreen(
-            onRegistrationSuccess = { showRegistrationScreen = false },
-            onSwitchToLogin = { showRegistrationScreen = false }
-          )
-        } else if (activeReportCardStudentId != null) {
+        if (activeReportCardStudentId != null) {
           TeacherReportCardScreen(
             studentId = activeReportCardStudentId!!,
             onBack = { activeReportCardStudentId = null }
@@ -366,7 +502,7 @@ fun IqraAppRoot() {
               onNavigateToMaterials = { teacherTab = TeacherTab.MATERI },
               onNavigateToGroups = { teacherTab = TeacherTab.KELOMPOK },
               onNavigateToStudents = { teacherTab = TeacherTab.SISWA },
-              onLogout = { isLoggedIn = false }
+              onLogout = { performLogout() }
             )
             TeacherTab.SETORAN -> SetoranScreen(
               onNavigateToStudentDetail = { activeStudentDetailId = it },
@@ -395,7 +531,7 @@ fun IqraAppRoot() {
               onNavigateToStudents = { adminTab = AdminTab.SISWA },
               onNavigateToPeriods = { adminTab = AdminTab.PERIODE },
               onNavigateToReports = { adminTab = AdminTab.LAPORAN },
-              onLogout = { isLoggedIn = false }
+              onLogout = { performLogout() }
             )
             AdminTab.GURU -> AdminTeacherManagementScreen()
             AdminTab.SISWA -> AdminStudentManagementScreen()
@@ -433,66 +569,68 @@ fun IqraAppRoot() {
 
           val scenarios = listOf(
             Triple("1. Registrasi Guru Baru", "Formulir pendaftaran guru dan halaman pending.") {
-              isLoggedIn = false
+              performLogout()
               showRegistrationScreen = true
               showScenarioModal = false
             },
             Triple("2. Guru Membuat Kelompok", "Pembuatan kelompok belajar dan alokasi siswa.") {
-              isLoggedIn = true
-              currentRole = UserRole.TEACHER
-              showRegistrationScreen = false
-              activeStudentDetailId = null
-              teacherTab = TeacherTab.KELOMPOK
-              showScenarioModal = false
+              if (currentUserProfile?.isTeacher == true) {
+                activeStudentDetailId = null
+                activeReportCardStudentId = null
+                teacherTab = TeacherTab.KELOMPOK
+                showScenarioModal = false
+              }
             },
             Triple("3. Alur Cepat Setoran Siswa", "Benchmark UX utama: input cepat tilawah & kehadiran.") {
-              isLoggedIn = true
-              currentRole = UserRole.TEACHER
-              showRegistrationScreen = false
-              activeStudentDetailId = null
-              teacherTab = TeacherTab.SETORAN
-              showScenarioModal = false
+              if (currentUserProfile?.isTeacher == true) {
+                activeStudentDetailId = null
+                activeReportCardStudentId = null
+                teacherTab = TeacherTab.SETORAN
+                showScenarioModal = false
+              }
             },
             Triple("4. Edit Catatan Setoran", "Koreksi rekaman tilawah di riwayat santri.") {
-              isLoggedIn = true
-              currentRole = UserRole.TEACHER
-              showRegistrationScreen = false
-              activeStudentDetailId = "S1"
-              showScenarioModal = false
+              if (currentUserProfile?.isTeacher == true) {
+                activeReportCardStudentId = null
+                activeStudentDetailId = "S1"
+                showScenarioModal = false
+              }
             },
             Triple("5. Pengisian Rapor Santri", "Aspek makhraj, tajwid, kelancaran & catatan.") {
-              isLoggedIn = true
-              currentRole = UserRole.TEACHER
-              showRegistrationScreen = false
-              activeReportCardStudentId = "S1"
-              showScenarioModal = false
+              if (currentUserProfile?.isTeacher == true) {
+                activeStudentDetailId = null
+                activeReportCardStudentId = "S1"
+                showScenarioModal = false
+              }
             },
             Triple("6. Admin Persetujuan Guru", "Approval/penolakan registrasi guru pending.") {
-              isLoggedIn = true
-              currentRole = UserRole.ADMIN
-              adminTab = AdminTab.GURU
-              showScenarioModal = false
+              if (currentUserProfile?.isAdmin == true) {
+                adminTab = AdminTab.GURU
+                showPdfPreview = false
+                showScenarioModal = false
+              }
             },
             Triple("7. Admin Tutup Periode", "Peringatan rapor draft & penutupan semester.") {
-              isLoggedIn = true
-              currentRole = UserRole.ADMIN
-              adminTab = AdminTab.PERIODE
-              showScenarioModal = false
+              if (currentUserProfile?.isAdmin == true) {
+                adminTab = AdminTab.PERIODE
+                showPdfPreview = false
+                showScenarioModal = false
+              }
             },
             Triple("8. Admin Cetak PDF Laporan", "Preview dokumen resmi siap unduh/cetak.") {
-              isLoggedIn = true
-              currentRole = UserRole.ADMIN
-              adminTab = AdminTab.LAPORAN
-              showPdfPreview = true
-              showScenarioModal = false
+              if (currentUserProfile?.isAdmin == true) {
+                adminTab = AdminTab.LAPORAN
+                showPdfPreview = true
+                showScenarioModal = false
+              }
             },
             Triple("9. Guru Akses Materi", "Katalog modul, video tahsin, dan pedoman resmi.") {
-              isLoggedIn = true
-              currentRole = UserRole.TEACHER
-              showRegistrationScreen = false
-              activeStudentDetailId = null
-              teacherTab = TeacherTab.MATERI
-              showScenarioModal = false
+              if (currentUserProfile?.isTeacher == true) {
+                activeStudentDetailId = null
+                activeReportCardStudentId = null
+                teacherTab = TeacherTab.MATERI
+                showScenarioModal = false
+              }
             }
           )
 

@@ -1,0 +1,100 @@
+package com.example.data.user
+
+import com.example.model.UserProfile
+import com.example.util.await
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+
+class UserRepository(
+  private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+) {
+  private val usersCollection = firestore.collection("users")
+
+  suspend fun getUserProfile(uid: String): Result<UserProfile?> = runCatching {
+    val snapshot = usersCollection.document(uid).get().await()
+    if (snapshot.exists()) {
+      mapSnapshotToUserProfile(snapshot)
+    } else {
+      null
+    }
+  }
+
+  suspend fun createTeacherProfile(
+    uid: String,
+    name: String,
+    nip: String,
+    email: String,
+    phone: String
+  ): Result<Unit> = runCatching {
+    val data = hashMapOf(
+      "uid" to uid,
+      "name" to name.trim(),
+      "nip" to nip.trim(),
+      "email" to email.trim().lowercase(),
+      "phone" to phone.trim(),
+      "role" to "TEACHER",
+      "status" to "PENDING",
+      "createdAt" to FieldValue.serverTimestamp(),
+      "updatedAt" to FieldValue.serverTimestamp()
+    )
+    usersCollection.document(uid).set(data).await()
+  }
+
+  suspend fun updateUserStatus(uid: String, newStatus: String): Result<Unit> = runCatching {
+    val updates = hashMapOf<String, Any>(
+      "status" to newStatus.uppercase(),
+      "updatedAt" to FieldValue.serverTimestamp()
+    )
+    usersCollection.document(uid).update(updates).await()
+  }
+
+  fun observeUserProfile(uid: String): Flow<UserProfile?> = callbackFlow {
+    val registration = usersCollection.document(uid).addSnapshotListener { snapshot, error ->
+      if (error != null) {
+        return@addSnapshotListener
+      }
+      if (snapshot != null && snapshot.exists()) {
+        trySend(mapSnapshotToUserProfile(snapshot))
+      } else {
+        trySend(null)
+      }
+    }
+    awaitClose { registration.remove() }
+  }
+
+  fun observeAllTeachers(): Flow<List<UserProfile>> = callbackFlow {
+    val registration = usersCollection
+      .whereEqualTo("role", "TEACHER")
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          return@addSnapshotListener
+        }
+        val teachers = snapshot?.documents?.mapNotNull { mapSnapshotToUserProfile(it) } ?: emptyList()
+        trySend(teachers)
+      }
+    awaitClose { registration.remove() }
+  }
+
+  suspend fun getAllTeachersOnce(): Result<List<UserProfile>> = runCatching {
+    val snapshot = usersCollection.whereEqualTo("role", "TEACHER").get().await()
+    snapshot.documents.mapNotNull { mapSnapshotToUserProfile(it) }
+  }
+
+  private fun mapSnapshotToUserProfile(doc: DocumentSnapshot): UserProfile {
+    return UserProfile(
+      uid = doc.getString("uid") ?: doc.id,
+      name = doc.getString("name") ?: "",
+      email = doc.getString("email") ?: "",
+      nip = doc.getString("nip") ?: "",
+      phone = doc.getString("phone") ?: "",
+      role = doc.getString("role") ?: "TEACHER",
+      status = doc.getString("status") ?: "PENDING",
+      createdAt = doc.getTimestamp("createdAt"),
+      updatedAt = doc.getTimestamp("updatedAt")
+    )
+  }
+}
