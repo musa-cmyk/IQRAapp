@@ -14,14 +14,14 @@ class IqraApplication : Application() {
   private fun initializeFirebase() {
     try {
       if (FirebaseApp.getApps(this).isEmpty()) {
-        val options = FirebaseOptions.Builder()
-          .setApplicationId("1:470159547106:android:694f451f28b4938a39f604")
-          .setProjectId("iqraapp-470159547106")
-          .setApiKey("AIzaSyB3_test_key_iqraapp_firebase_auth")
-          .setStorageBucket("iqraapp-470159547106.appspot.com")
+        val options = FirebaseOptions.fromResource(this) ?: FirebaseOptions.Builder()
+          .setApplicationId("1:913081678261:android:646ab3b0a1307b70e001fc")
+          .setProjectId("iqraapp-v1")
+          .setApiKey("AIzaSyBcefIbAHtrJANhkBM2YgkzKisMr4mqByo")
+          .setStorageBucket("iqraapp-v1.firebasestorage.app")
           .build()
         FirebaseApp.initializeApp(this, options)
-        Log.i("IqraApplication", "FirebaseApp initialized programmatically.")
+        Log.i("IqraApplication", "FirebaseApp initialized successfully.")
       } else {
         Log.i("IqraApplication", "FirebaseApp initialized automatically from google-services.json.")
       }
