@@ -118,7 +118,7 @@ class SetoranRepository(
    * 6. Hard-delete of setoran records is prohibited.
    */
   suspend fun createRecord(record: SetoranDocument): Result<String> = runCatching {
-    val authoritativeActualTeacher = auth?.currentUser?.uid ?: record.actualTeacherId.takeIf { it.isNotBlank() }
+    val authoritativeActualTeacher = auth?.currentUser?.uid
       ?: throw IllegalStateException("Guru belum diautentikasi.")
 
     // 1. Authoritative check: period must be ACTIVE (BR-PERIOD-004)
@@ -176,7 +176,7 @@ class SetoranRepository(
       "groupId" to record.groupId,
       "primaryTeacherId" to record.primaryTeacherId,
       "actualTeacherId" to authoritativeActualTeacher,
-      "recordedAt" to (record.recordedAt ?: FieldValue.serverTimestamp()),
+      "recordedAt" to FieldValue.serverTimestamp(),
       "attendance" to record.attendance,
       "learningType" to (if (isHadir) record.learningType else null),
       "iqraLevel" to (if (isHadir && record.learningType == SetoranLearningType.IQRA.name) record.iqraLevel else null),
@@ -208,7 +208,7 @@ class SetoranRepository(
    * 5. Hard-delete is strictly prohibited.
    */
   suspend fun updateRecord(record: SetoranDocument): Result<Unit> = runCatching {
-    val authoritativeActualTeacher = auth?.currentUser?.uid ?: record.actualTeacherId.takeIf { it.isNotBlank() }
+    val authoritativeActualTeacher = auth?.currentUser?.uid
       ?: throw IllegalStateException("Guru belum diautentikasi.")
 
     // Fetch existing record

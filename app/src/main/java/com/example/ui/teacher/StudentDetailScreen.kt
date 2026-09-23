@@ -489,7 +489,7 @@ fun StudentDetailScreen(
               OutlinedTextField(
                 value = editHalaman,
                 onValueChange = { editHalaman = it },
-                label = { Text("Halaman (1-32)") },
+                label = { Text("Halaman") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -576,8 +576,8 @@ fun StudentDetailScreen(
                   editError = "Tingkat IQRA harus berupa angka antara 1 sampai 6."
                   return@Button
                 }
-                if (hal == null || hal < 1 || hal > 32) {
-                  editError = "Halaman IQRA harus berupa angka valid antara 1 - 32."
+                if (hal == null || hal < 1) {
+                  editError = "Halaman IQRA harus berupa angka positif."
                   return@Button
                 }
               } else {

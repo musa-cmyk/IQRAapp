@@ -54,6 +54,16 @@ service cloud.firestore {
         request.time <= get(accessDocPath).data.endAt;
     }
 
+    function hasCurrentAssignmentReadAccess(periodId, studentId) {
+      let assignmentDocPath = /databases/$(database)/documents/studentAssignments/$(periodId + '_' + studentId);
+      return exists(assignmentDocPath) &&
+        get(assignmentDocPath).data.status == 'ACTIVE' &&
+        (
+          get(assignmentDocPath).data.primaryTeacherId == request.auth.uid ||
+          hasActiveSubstituteAccess(get(assignmentDocPath).data.groupId)
+        );
+    }
+
     // =========================================================================
     // 1. USERS COLLECTION (Batch 1 Preserved)
     // =========================================================================
@@ -249,9 +259,8 @@ service cloud.firestore {
     match /setoranRecords/{recordId} {
       allow read: if isActiveAdmin() || (
         isActiveTeacher() && (
-          resource.data.primaryTeacherId == request.auth.uid ||
           resource.data.actualTeacherId == request.auth.uid ||
-          hasActiveSubstituteAccess(resource.data.groupId)
+          hasCurrentAssignmentReadAccess(resource.data.periodId, resource.data.studentId)
         )
       );
 

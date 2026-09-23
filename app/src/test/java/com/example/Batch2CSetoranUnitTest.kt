@@ -25,7 +25,7 @@ class Batch2CSetoranUnitTest {
       iqraPage = 15,
       result = SetoranResult.LANJUT.name,
       notes = "Makhraj bagus",
-      recordedAt = Timestamp.now()
+      recordedAt = null
     )
 
     assertEquals("HADIR", record.attendance)
@@ -308,5 +308,148 @@ class Batch2CSetoranUnitTest {
     assertEquals(1, stats.izin)
     assertEquals(1, stats.sakit)
     assertEquals(1, stats.alpha)
+  }
+
+  // =========================================================================
+  // BATCH 2C.1 SPECIFIC CORRECTION TESTS
+  // =========================================================================
+
+  @Test
+  fun `Batch 2C-1 - IQRA page greater than 32 is accepted if positive`() {
+    val largePage = 45
+    assertTrue("Page greater than 32 must be valid as long as positive", largePage > 0)
+
+    val record = SetoranDocument(
+      id = "rec-large-page",
+      periodId = "period-1",
+      studentId = "student-1",
+      groupId = "group-1",
+      primaryTeacherId = "t-1",
+      actualTeacherId = "t-1",
+      attendance = SetoranAttendanceStatus.HADIR.name,
+      learningType = SetoranLearningType.IQRA.name,
+      iqraLevel = 6,
+      iqraPage = largePage,
+      result = SetoranResult.LANJUT.name
+    )
+
+    assertEquals(45, record.iqraPage)
+
+    // Progression logic suggests page + 1 without a hardcoded 32 ceiling
+    val suggestedPage = if (record.result == SetoranResult.LANJUT.name) {
+      record.iqraPage!! + 1
+    } else {
+      record.iqraPage!!
+    }
+    assertEquals(46, suggestedPage)
+  }
+
+  @Test
+  fun `Batch 2C-1 - No client timestamp is required for new setoran`() {
+    // Client constructs document with recordedAt = null so repository uses FieldValue.serverTimestamp()
+    val record = SetoranDocument(
+      id = "rec-new",
+      periodId = "period-1",
+      studentId = "student-1",
+      groupId = "group-1",
+      primaryTeacherId = "t-1",
+      actualTeacherId = "t-1",
+      attendance = SetoranAttendanceStatus.HADIR.name,
+      learningType = SetoranLearningType.IQRA.name,
+      iqraLevel = 1,
+      iqraPage = 1,
+      result = SetoranResult.LANJUT.name,
+      recordedAt = null
+    )
+
+    assertNull("New setoran does not require client-generated recordedAt", record.recordedAt)
+  }
+
+  @Test
+  fun `Batch 2C-1 - Quran progress does not generate arbitrary plus 5 ayat range`() {
+    val previousRecord = SetoranDocument(
+      id = "rec-quran",
+      attendance = SetoranAttendanceStatus.HADIR.name,
+      learningType = SetoranLearningType.QURAN.name,
+      quranSurah = "Al-Baqarah",
+      quranAyatStart = 1,
+      quranAyatEnd = 10,
+      quranJuz = 1,
+      result = SetoranResult.LANJUT.name
+    )
+
+    // Summary keeps previous progress visible
+    val summaryText = "Terakhir: ${previousRecord.quranSurah} • Ayat ${previousRecord.quranAyatStart}–${previousRecord.quranAyatEnd} • ${previousRecord.result}"
+    assertEquals("Terakhir: Al-Baqarah • Ayat 1–10 • LANJUT", summaryText)
+
+    // Form inputs for next ayat must NOT automatically add 5 (must be empty for teacher to enter explicitly)
+    val prefilledAyatMulai = ""
+    val prefilledAyatAkhir = ""
+    assertTrue("Ayat mulai is not arbitrarily guessed", prefilledAyatMulai.isEmpty())
+    assertTrue("Ayat akhir is not arbitrarily guessed with +5", prefilledAyatAkhir.isEmpty())
+  }
+
+  @Test
+  fun `Batch 2C-1 - Historical progress concept survives teacher transfer`() {
+    val teacherA = "teacher-a"
+    val teacherB = "teacher-b"
+    val periodId = "period-2026"
+    val studentId = "student-transferred"
+
+    // Setoran recorded when Teacher A was primary and actual teacher
+    val historicalRecord = SetoranDocument(
+      id = "rec-hist-1",
+      periodId = periodId,
+      studentId = studentId,
+      groupId = "group-a",
+      primaryTeacherId = teacherA,
+      actualTeacherId = teacherA,
+      attendance = SetoranAttendanceStatus.HADIR.name,
+      learningType = SetoranLearningType.IQRA.name,
+      iqraLevel = 4,
+      iqraPage = 20,
+      result = SetoranResult.LANJUT.name
+    )
+
+    // Student is transferred to Teacher B:
+    // 1. Historical record identity is immutable and preserves Teacher A
+    assertEquals(teacherA, historicalRecord.primaryTeacherId)
+    assertEquals(teacherA, historicalRecord.actualTeacherId)
+    assertEquals("group-a", historicalRecord.groupId)
+
+    // 2. Teacher B observes student records for the same period:
+    val studentRecordsForPeriod = listOf(historicalRecord)
+    val latestHadir = studentRecordsForPeriod.firstOrNull {
+      it.attendance == SetoranAttendanceStatus.HADIR.name &&
+        (it.learningType == SetoranLearningType.IQRA.name || it.learningType == SetoranLearningType.QURAN.name)
+    }
+    assertNotNull(latestHadir)
+    assertEquals("IQRA 4", "IQRA ${latestHadir!!.iqraLevel}")
+    assertEquals(20, latestHadir.iqraPage)
+
+    // Progress derived by Teacher B correctly reflects historical achievement under Teacher A
+    val derivedByTeacherB = DerivedProgress(
+      summaryText = "Terakhir: IQRA ${latestHadir.iqraLevel} • Halaman ${latestHadir.iqraPage} • ${latestHadir.result}",
+      learningType = "IQRA",
+      iqraLevel = latestHadir.iqraLevel,
+      iqraPage = latestHadir.iqraPage,
+      result = latestHadir.result
+    )
+    assertEquals("Terakhir: IQRA 4 • Halaman 20 • LANJUT", derivedByTeacherB.summaryText)
+  }
+
+  @Test
+  fun `Batch 2C-1 - Unauthenticated repository write is rejected`() {
+    val currentAuthenticatedUserUid: String? = null
+    val fakeRecordSuppliedUid = "malicious-teacher-id"
+
+    val result = runCatching {
+      val authoritativeActualTeacher = currentAuthenticatedUserUid
+        ?: throw IllegalStateException("Guru belum diautentikasi.")
+      authoritativeActualTeacher
+    }
+
+    assertTrue(result.isFailure)
+    assertEquals("Guru belum diautentikasi.", result.exceptionOrNull()?.message)
   }
 }

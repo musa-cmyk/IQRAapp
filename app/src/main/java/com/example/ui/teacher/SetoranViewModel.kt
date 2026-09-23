@@ -286,7 +286,7 @@ class SetoranViewModel(
 
       val nextLvl = lvl
       val nextPage = if (res == SetoranResult.LANJUT.name) {
-        minOf(page + 1, 32)
+        page + 1
       } else {
         page
       }
@@ -314,14 +314,11 @@ class SetoranViewModel(
         result = res
       )
 
-      val nextStart = if (res == SetoranResult.LANJUT.name) end + 1 else start
-      val nextEnd = if (res == SetoranResult.LANJUT.name) end + 5 else end
-
       _formState.value = _formState.value.copy(
         learningType = SetoranLearningType.QURAN,
         quranSurah = surah,
-        quranAyatMulai = nextStart.toString(),
-        quranAyatAkhir = nextEnd.toString(),
+        quranAyatMulai = "",
+        quranAyatAkhir = "",
         quranJuz = juz,
         hasil = SetoranResult.LANJUT
       )
@@ -413,8 +410,8 @@ class SetoranViewModel(
           return
         }
         val page = form.iqraPage.toIntOrNull()
-        if (page == null || page < 1 || page > 32) {
-          _errorMessage.value = "Halaman IQRA harus berupa angka valid (1-32)."
+        if (page == null || page < 1) {
+          _errorMessage.value = "Halaman IQRA harus berupa angka positif."
           return
         }
         validatedIqraLevel = form.iqraLevel
@@ -464,7 +461,7 @@ class SetoranViewModel(
           groupId = groupItem.group.id,
           primaryTeacherId = canonicalPrimaryTeacher,
           actualTeacherId = currentUserId,
-          recordedAt = Timestamp.now(),
+          recordedAt = null,
           attendance = form.attendance.name,
           learningType = form.learningType.name,
           iqraLevel = validatedIqraLevel,

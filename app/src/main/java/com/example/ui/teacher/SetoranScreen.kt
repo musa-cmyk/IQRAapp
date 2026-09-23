@@ -562,7 +562,7 @@ fun SetoranScreen(
                 OutlinedTextField(
                   value = formState.iqraPage,
                   onValueChange = { viewModel.updateIqra(formState.iqraLevel, it) },
-                  label = { Text("Halaman (1 - 32)") },
+                  label = { Text("Halaman") },
                   keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                   singleLine = true,
                   modifier = Modifier
