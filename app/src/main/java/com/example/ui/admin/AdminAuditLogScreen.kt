@@ -18,29 +18,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
-import com.example.model.AuditLog
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.theme.*
+import com.example.util.DateUtils
 
 @Composable
 fun AdminAuditLogScreen(
+  viewModel: AdminAuditLogViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
-  var searchQuery by remember { mutableStateOf("") }
-  var selectedRoleFilter by remember { mutableStateOf("Semua") }
-  val logs = DataProvider.auditLogs
-
-  val filteredLogs = logs.filter { log ->
-    val matchSearch = log.actor.contains(searchQuery, ignoreCase = true) ||
-      log.action.contains(searchQuery, ignoreCase = true) ||
-      log.entity.contains(searchQuery, ignoreCase = true) ||
-      log.details.contains(searchQuery, ignoreCase = true)
-    val matchRole = if (selectedRoleFilter == "Semua") true else log.role == selectedRoleFilter
-    matchSearch && matchRole
-  }
-
-  var selectedLogForDetail by remember { mutableStateOf<AuditLog?>(null) }
+  val uiState by viewModel.uiState.collectAsState()
+  val filteredLogs = uiState.filteredLogs
 
   LazyColumn(
     modifier = modifier
@@ -69,9 +58,9 @@ fun AdminAuditLogScreen(
     // Search and Filters (#35)
     item {
       OutlinedTextField(
-        value = searchQuery,
-        onValueChange = { searchQuery = it },
-        placeholder = { Text("Cari pelaku, aksi, atau entitas log...") },
+        value = uiState.searchQuery,
+        onValueChange = { viewModel.updateSearchQuery(it) },
+        placeholder = { Text("Cari pelaku, aksi, entitas, atau periode...") },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         singleLine = true,
         modifier = Modifier
@@ -86,11 +75,12 @@ fun AdminAuditLogScreen(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
       ) {
         listOf("Semua", "Admin", "Guru").forEach { role ->
-          val isSel = selectedRoleFilter == role
+          val isSel = uiState.selectedRoleFilter == role
           FilterChip(
             selected = isSel,
-            onClick = { selectedRoleFilter = role },
-            label = { Text(role, fontSize = 12.sp) }
+            onClick = { viewModel.updateRoleFilter(role) },
+            label = { Text(role, fontSize = 12.sp) },
+            modifier = Modifier.testTag("chip_role_${role.lowercase()}")
           )
         }
       }
@@ -101,15 +91,18 @@ fun AdminAuditLogScreen(
       item {
         EmptyStateCard(
           title = "Log Tidak Ditemukan",
-          description = "Tidak ada rekaman jejak aktivitas yang sesuai dengan kata kunci."
+          description = if (uiState.searchQuery.isNotBlank()) "Tidak ada rekaman jejak aktivitas yang sesuai dengan kata kunci."
+          else "Belum ada rekaman jejak audit pada sistem."
         )
       }
     } else {
       items(filteredLogs) { log ->
+        val isRoleAdmin = log.actorRole.equals("ADMIN", ignoreCase = true)
         Card(
           modifier = Modifier
             .fillMaxWidth()
-            .clickable { selectedLogForDetail = log },
+            .clickable { viewModel.selectLogForDetail(log) }
+            .testTag("audit_item_${log.id}"),
           shape = RoundedCornerShape(12.dp),
           colors = CardDefaults.cardColors(containerColor = AppSurface),
           border = BorderStroke(1.dp, BorderSubtle)
@@ -124,20 +117,20 @@ fun AdminAuditLogScreen(
               verticalAlignment = Alignment.CenterVertically
             ) {
               Surface(
-                color = if (log.role == "Admin") Color(0xFFEFF6FF) else EmeraldLight,
+                color = if (isRoleAdmin) Color(0xFFEFF6FF) else EmeraldLight,
                 shape = RoundedCornerShape(4.dp)
               ) {
                 Text(
-                  text = "${log.role.uppercase()} • ${log.actor}",
+                  text = "${log.actorRole.uppercase()} • ${log.actorId.take(12)}",
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold,
-                  color = if (log.role == "Admin") Color(0xFF1D4ED8) else IslamicGreenDark,
+                  color = if (isRoleAdmin) Color(0xFF1D4ED8) else IslamicGreenDark,
                   modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
               }
 
               Text(
-                text = log.timestamp,
+                text = DateUtils.formatDateTime(log.createdAt),
                 fontSize = 11.sp,
                 color = TextMuted
               )
@@ -150,11 +143,23 @@ fun AdminAuditLogScreen(
               color = TextPrimary
             )
 
-            Text(
-              text = "Entitas: ${log.entity}",
-              fontSize = 12.sp,
-              color = TextSecondary
-            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Text(
+                text = "Entitas: ${log.entityType} (${log.entityId.take(12)})",
+                fontSize = 12.sp,
+                color = TextSecondary
+              )
+              if (!log.periodId.isNullOrEmpty()) {
+                Text(
+                  text = "Periode: ${log.periodId}",
+                  fontSize = 11.sp,
+                  color = TextMuted
+                )
+              }
+            }
 
             Surface(
               color = Color(0xFFF8FAF9),
@@ -174,18 +179,21 @@ fun AdminAuditLogScreen(
     }
   }
 
-  // Detail Modal without raw JSON clutter (#35)
-  if (selectedLogForDetail != null) {
-    val l = selectedLogForDetail!!
+  // Detail Modal with full information & before/after if available (#35)
+  if (uiState.selectedLogForDetail != null) {
+    val l = uiState.selectedLogForDetail!!
     AlertDialog(
-      onDismissRequest = { selectedLogForDetail = null },
+      onDismissRequest = { viewModel.selectLogForDetail(null) },
       title = { Text("Detail Jejak Aktivitas", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("Waktu: ${l.timestamp}", fontSize = 12.sp, color = TextSecondary)
-          Text("Pelaku: ${l.actor} (${l.role})", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+          Text("Waktu: ${DateUtils.formatDateTime(l.createdAt)}", fontSize = 12.sp, color = TextSecondary)
+          Text("Pelaku: ${l.actorId} (${l.actorRole})", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
           Text("Tipe Aksi: ${l.action}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = IslamicGreenDark)
-          Text("Target Entitas: ${l.entity}", fontSize = 12.sp, color = TextSecondary)
+          Text("Entitas: ${l.entityType} [ID: ${l.entityId}]", fontSize = 12.sp, color = TextSecondary)
+          if (!l.periodId.isNullOrBlank()) {
+            Text("ID Periode: ${l.periodId}", fontSize = 12.sp, color = TextSecondary)
+          }
           Divider()
           Text("Catatan Perubahan:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
           Surface(
@@ -195,11 +203,22 @@ fun AdminAuditLogScreen(
           ) {
             Text(l.details, fontSize = 12.sp, modifier = Modifier.padding(10.dp), color = TextPrimary)
           }
+
+          if (!l.before.isNullOrEmpty() || !l.after.isNullOrEmpty()) {
+            Divider()
+            Text("Data Sebelum / Sesudah:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (!l.before.isNullOrEmpty()) {
+              Text("Sebelum: ${l.before}", fontSize = 11.sp, color = TextSecondary)
+            }
+            if (!l.after.isNullOrEmpty()) {
+              Text("Sesudah: ${l.after}", fontSize = 11.sp, color = IslamicGreenDark)
+            }
+          }
         }
       },
       confirmButton = {
         Button(
-          onClick = { selectedLogForDetail = null },
+          onClick = { viewModel.selectLogForDetail(null) },
           colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary)
         ) {
           Text("Tutup", fontWeight = FontWeight.Bold)

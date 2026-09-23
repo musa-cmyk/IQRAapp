@@ -386,4 +386,30 @@ class StudentAssignmentRepository(
       transaction.set(historyRef, historyData)
     }.await()
   }
+
+  suspend fun getAssignmentsByPeriod(periodId: String): Result<List<StudentAssignmentDocument>> = runCatching {
+    val snapshot = assignmentsCollection
+      .whereEqualTo("periodId", periodId)
+      .get()
+      .await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(StudentAssignmentDocument::class.java)?.copy(id = doc.id)
+    }
+  }
+
+  fun observeAssignmentsByPeriod(periodId: String): Flow<List<StudentAssignmentDocument>> = callbackFlow {
+    val registration = assignmentsCollection
+      .whereEqualTo("periodId", periodId)
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          trySend(emptyList())
+          return@addSnapshotListener
+        }
+        val items = snapshot?.documents?.mapNotNull { doc ->
+          doc.toObject(StudentAssignmentDocument::class.java)?.copy(id = doc.id)
+        } ?: emptyList()
+        trySend(items)
+      }
+    awaitClose { registration.remove() }
+  }
 }

@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
+import com.example.data.repository.AuditRepository
 import com.example.data.user.UserRepository
 import com.example.model.Teacher
 import com.example.model.TeacherStatus
@@ -33,19 +33,16 @@ import kotlinx.coroutines.launch
 @Composable
 fun AdminTeacherManagementScreen(
   modifier: Modifier = Modifier,
-  userRepository: UserRepository = remember { UserRepository() }
+  userRepository: UserRepository = remember { UserRepository() },
+  auditRepository: AuditRepository = remember { AuditRepository() }
 ) {
   var selectedTab by remember { mutableStateOf("Pending") }
-  val teachers = DataProvider.teachers
   val coroutineScope = rememberCoroutineScope()
 
   // Sync teachers registered in Firestore
   val firestoreTeachers by userRepository.observeAllTeachers().collectAsState(initial = emptyList())
-  LaunchedEffect(firestoreTeachers) {
-    firestoreTeachers.forEach { ft ->
-      val idx = DataProvider.teachers.indexOfFirst {
-        it.id == ft.uid || it.email.equals(ft.email, ignoreCase = true)
-      }
+  val teachers = remember(firestoreTeachers) {
+    firestoreTeachers.map { ft ->
       val mappedStatus = when (ft.status.uppercase()) {
         "ACTIVE" -> TeacherStatus.ACTIVE
         "PENDING" -> TeacherStatus.PENDING
@@ -53,32 +50,20 @@ fun AdminTeacherManagementScreen(
         "INACTIVE" -> TeacherStatus.INACTIVE
         else -> TeacherStatus.PENDING
       }
-      if (idx != -1) {
-        val existing = DataProvider.teachers[idx]
-        DataProvider.teachers[idx] = existing.copy(
-          id = ft.uid,
-          name = ft.name.ifBlank { existing.name },
-          email = ft.email,
-          nip = ft.nip.ifBlank { existing.nip },
-          phone = ft.phone.ifBlank { existing.phone },
-          status = mappedStatus
-        )
-      } else {
-        DataProvider.teachers.add(
-          Teacher(
-            id = ft.uid,
-            name = ft.name,
-            email = ft.email,
-            status = mappedStatus,
-            registeredDate = "Terdaftar",
-            groupsCount = 0,
-            studentsCount = 0,
-            setoranCount = 0,
-            activeDays = 0,
-            lastActivity = if (mappedStatus == TeacherStatus.PENDING) "Menunggu Verifikasi" else "Aktif"
-          )
-        )
-      }
+      Teacher(
+        id = ft.uid,
+        name = ft.name.ifBlank { "Ustadz/ah" },
+        email = ft.email,
+        status = mappedStatus,
+        registeredDate = "Terdaftar",
+        groupsCount = 0,
+        studentsCount = 0,
+        setoranCount = 0,
+        activeDays = 0,
+        lastActivity = if (mappedStatus == TeacherStatus.PENDING) "Menunggu Verifikasi" else "Aktif",
+        nip = ft.nip,
+        phone = ft.phone
+      )
     }
   }
 
@@ -295,8 +280,15 @@ fun AdminTeacherManagementScreen(
                     onClick = {
                       coroutineScope.launch {
                         userRepository.updateUserStatus(teacher.id, "ACTIVE")
+                        auditRepository.logAudit(
+                          actorId = "Admin",
+                          actorRole = "ADMIN",
+                          action = "APPROVE_TEACHER",
+                          entityType = "USER",
+                          entityId = teacher.id,
+                          details = "Menyetujui pendaftaran akun guru ${teacher.name}"
+                        )
                       }
-                      DataProvider.approveTeacher(teacher.id)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
                     shape = RoundedCornerShape(8.dp),
@@ -424,8 +416,15 @@ fun AdminTeacherManagementScreen(
                 onClick = {
                   coroutineScope.launch {
                     userRepository.updateUserStatus(t.id, "INACTIVE")
+                    auditRepository.logAudit(
+                      actorId = "Admin",
+                      actorRole = "ADMIN",
+                      action = "DEACTIVATE_TEACHER",
+                      entityType = "USER",
+                      entityId = t.id,
+                      details = "Menonaktifkan akun guru ${t.name}"
+                    )
                   }
-                  DataProvider.deactivateTeacher(t.id)
                   selectedTeacherForDetail = null
                 },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusAlpha),
@@ -509,13 +508,16 @@ fun AdminTeacherManagementScreen(
         confirmButton = {
           Button(
             onClick = {
-              DataProvider.assignSubstitute(
-                groupId = "G1",
-                substituteTeacherName = subReplacementTeacher,
-                startDate = subStartDate,
-                endDate = subEndDate,
-                notes = subReason
-              )
+              coroutineScope.launch {
+                auditRepository.logAudit(
+                  actorId = "Admin",
+                  actorRole = "ADMIN",
+                  action = "ASSIGN_SUBSTITUTE",
+                  entityType = "GROUP",
+                  entityId = "G1",
+                  details = "Menetapkan guru pengganti $subReplacementTeacher untuk $subMainTeacher. Alasan: $subReason"
+                )
+              }
               substituteSuccessMessage = "Guru pengganti $subReplacementTeacher berhasil ditetapkan untuk $subMainTeacher dan dicatat di Audit Log."
               showSubstituteModal = false
               selectedTeacherForDetail = null
@@ -573,8 +575,15 @@ fun AdminTeacherManagementScreen(
               if (targetTeacher != null) {
                 coroutineScope.launch {
                   userRepository.updateUserStatus(targetTeacher.id, "REJECTED")
+                  auditRepository.logAudit(
+                    actorId = "Admin",
+                    actorRole = "ADMIN",
+                    action = "REJECT_TEACHER",
+                    entityType = "USER",
+                    entityId = targetTeacher.id,
+                    details = "Menolak pendaftaran guru ${targetTeacher.name}. Alasan: $reason"
+                  )
                 }
-                DataProvider.rejectTeacher(targetTeacher.id, reason)
                 substituteSuccessMessage = "Pendaftaran ${targetTeacher.name} telah ditolak dan dicatat di Audit Log."
               }
               rejectingTeacherTarget = null

@@ -277,4 +277,30 @@ class SetoranRepository(
     )
     collection.document(record.id).update(updates).await()
   }
+
+  suspend fun getRecordsByPeriod(periodId: String): Result<List<SetoranDocument>> = runCatching {
+    val snapshot = collection
+      .whereEqualTo("periodId", periodId)
+      .get()
+      .await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(SetoranDocument::class.java)?.copy(id = doc.id)
+    }
+  }
+
+  fun observeRecordsByPeriod(periodId: String): Flow<List<SetoranDocument>> = callbackFlow {
+    val registration = collection
+      .whereEqualTo("periodId", periodId)
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          trySend(emptyList())
+          return@addSnapshotListener
+        }
+        val items = snapshot?.documents?.mapNotNull { doc ->
+          doc.toObject(SetoranDocument::class.java)?.copy(id = doc.id)
+        } ?: emptyList()
+        trySend(items)
+      }
+    awaitClose { registration.remove() }
+  }
 }

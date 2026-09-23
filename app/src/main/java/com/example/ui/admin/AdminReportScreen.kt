@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,18 +20,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.components.*
 import com.example.ui.theme.*
 
 @Composable
 fun AdminReportScreen(
-  onNavigateToPdfPreview: () -> Unit,
+  onNavigateToPdfPreview: (String) -> Unit,
+  viewModel: AdminReportViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
-  var selectedTab by remember { mutableStateOf("Overview") }
-  val students = DataProvider.students
-  val teachers = DataProvider.teachers
+  val uiState by viewModel.uiState.collectAsState()
+  var showPeriodDropdown by remember { mutableStateOf(false) }
 
   LazyColumn(
     modifier = modifier
@@ -39,81 +40,120 @@ fun AdminReportScreen(
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp)
   ) {
-    // Header & Export PDF CTA (#31, #34)
+    // Header & Period Selector & Export PDF CTA
     item {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Column(modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
-          Text(
-            text = "Laporan Rekapitulasi",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-          )
-          Text(
-            text = "${DataProvider.currentPeriod.name}",
-            fontSize = 12.sp,
-            color = TextSecondary
-          )
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Column(modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
+            Text(
+              text = "Laporan Rekapitulasi",
+              fontSize = 20.sp,
+              fontWeight = FontWeight.Bold,
+              color = TextPrimary
+            )
+            Text(
+              text = "${uiState.selectedPeriod?.name ?: "Pilih Periode"} (${uiState.selectedPeriod?.academicYear ?: "-"})",
+              fontSize = 12.sp,
+              color = TextSecondary
+            )
+          }
+
+          Button(
+            onClick = {
+              val pid = uiState.selectedPeriod?.id ?: ""
+              onNavigateToPdfPreview(pid)
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.testTag("btn_export_pdf_report")
+          ) {
+            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Cetak PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+          }
         }
 
-        Button(
-          onClick = onNavigateToPdfPreview,
-          colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
-          shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.testTag("btn_export_pdf_report")
-        ) {
-          Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.width(6.dp))
-          Text("Cetak PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        // Period Selection Chips (Active & Closed support)
+        if (uiState.periods.isNotEmpty()) {
+          LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            items(uiState.periods) { period ->
+              val isSel = uiState.selectedPeriod?.id == period.id
+              FilterChip(
+                selected = isSel,
+                onClick = { viewModel.selectPeriod(period) },
+                label = {
+                  Text(
+                    text = "${period.name} (${period.status})",
+                    fontSize = 11.sp,
+                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                  )
+                },
+                leadingIcon = {
+                  if (period.status == "ACTIVE") {
+                    Icon(
+                      Icons.Default.CheckCircle,
+                      contentDescription = null,
+                      tint = IslamicGreenPrimary,
+                      modifier = Modifier.size(12.dp)
+                    )
+                  }
+                },
+                modifier = Modifier.testTag("chip_period_${period.id}")
+              )
+            }
+          }
         }
       }
     }
 
-    // Summary Section: Guru, Siswa, Kelompok, Total Setoran, Total Attendance (#31)
+    // Summary Section: Guru, Siswa, Kelompok, Total Setoran
     item {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Total Guru",
-            value = "14",
-            subtitle = "Pengajar aktif",
+            value = "${uiState.totalTeachers}",
+            subtitle = "Pengajar terlibat",
             icon = Icons.Default.School,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testTag("stat_report_guru")
           )
           StatCard(
             title = "Total Siswa",
-            value = "${students.size}",
-            subtitle = "Santri terdaftar",
+            value = "${uiState.totalStudents}",
+            subtitle = "Santri aktif terdaftar",
             icon = Icons.Default.Groups,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testTag("stat_report_siswa")
           )
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Kelompok Tahsin",
-            value = "12",
+            value = "${uiState.totalGroups}",
             subtitle = "Rombongan belajar",
             icon = Icons.Default.FolderShared,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testTag("stat_report_kelompok")
           )
           StatCard(
             title = "Total Setoran",
-            value = "1,240",
+            value = "${uiState.totalSetoran}",
             subtitle = "Tilawah tercatat",
             icon = Icons.Default.MenuBook,
             iconTint = IslamicGreenPrimary,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testTag("stat_report_setoran")
           )
         }
       }
     }
 
-    // Tabs: Overview, Guru, Siswa, Kehadiran, Report Card (#31)
+    // Tabs: Overview, Guru, Siswa, Kehadiran
     item {
       Row(
         modifier = Modifier
@@ -123,13 +163,13 @@ fun AdminReportScreen(
         horizontalArrangement = Arrangement.spacedBy(4.dp)
       ) {
         listOf("Overview", "Guru", "Siswa", "Kehadiran").forEach { tab ->
-          val isSel = selectedTab == tab
+          val isSel = uiState.selectedTab == tab
           Box(
             modifier = Modifier
               .weight(1f)
               .height(36.dp)
               .background(if (isSel) IslamicGreenPrimary else Color.Transparent, RoundedCornerShape(8.dp))
-              .clickable { selectedTab = tab }
+              .clickable { viewModel.selectTab(tab) }
               .testTag("tab_report_${tab.lowercase()}"),
             contentAlignment = Alignment.Center
           ) {
@@ -145,31 +185,25 @@ fun AdminReportScreen(
     }
 
     // Tab Content
-    when (selectedTab) {
+    when (uiState.selectedTab) {
       "Overview" -> {
         item {
           SimpleBarChart(
-            title = "Aktivitas Tilawah Mingguan",
-            data = listOf("Pekan 1" to 280, "Pekan 2" to 310, "Pekan 3" to 325, "Pekan 4" to 325)
+            title = "Aktivitas Tilawah Berkala",
+            data = uiState.weeklyTrend,
+            barColor = IslamicGreenPrimary
           )
         }
         item {
-          ProgressStageBreakdown()
-        }
-      }
-
-      "Guru" -> {
-        // Teacher Activity Report (#32): No ranking! Just activity monitoring
-        item {
-          Text(
-            text = "Laporan Aktivitas Guru Pengajar",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
+          val stagesList = listOf(
+            Triple("IQRA 1 - 2", (uiState.stageCounts["Iqra 1"] ?: 0) + (uiState.stageCounts["Iqra 2"] ?: 0), Color(0xFF38BDF8)),
+            Triple("IQRA 3 - 4", (uiState.stageCounts["Iqra 3"] ?: 0) + (uiState.stageCounts["Iqra 4"] ?: 0), Color(0xFF34D399)),
+            Triple("IQRA 5 - 6", (uiState.stageCounts["Iqra 5"] ?: 0) + (uiState.stageCounts["Iqra 6"] ?: 0), IslamicGreenPrimary),
+            Triple("Al-Qur'an", uiState.stageCounts["Al-Qur'an"] ?: 0, EmeraldSecondary)
           )
+          ProgressStageBreakdown(stages = stagesList)
         }
-
-        items(teachers.take(3)) { teacher ->
+        item {
           Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -177,16 +211,77 @@ fun AdminReportScreen(
             border = BorderStroke(1.dp, BorderSubtle)
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text("Status Rapor KBM Santri", fontWeight = FontWeight.Bold, fontSize = 14.sp)
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(teacher.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                StatusBadge(text = teacher.status.name, statusType = teacher.status.name)
+                Text("Rapor FINAL (Selesai):", fontSize = 12.sp, color = TextSecondary)
+                Text("${uiState.reportCardFinal} santri", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StatusHadir)
               }
-              Text("Kelompok: ${teacher.groupNames.joinToString(", ")}", fontSize = 12.sp, color = TextSecondary)
-
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Santri Bimbingan: ${teacher.totalStudents}", fontSize = 12.sp)
-                Text("Total Setoran: ${teacher.totalSetoran}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = IslamicGreenDark)
-                Text("Hari Mengajar: ${teacher.activeTeachingDays} hari", fontSize = 12.sp)
+                Text("Rapor DRAFT (Belum Final):", fontSize = 12.sp, color = TextSecondary)
+                Text("${uiState.reportCardDraft} santri", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StatusPending)
+              }
+            }
+          }
+        }
+      }
+
+      "Guru" -> {
+        // Teacher Activity Report (#32): No ranking! Just descriptive activity monitoring
+        item {
+          Text(
+            text = "Laporan Aktivitas Guru Pengajar (Deskriptif)",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+          )
+        }
+
+        if (uiState.teacherActivities.isEmpty()) {
+          item {
+            EmptyStateCard(
+              title = "Belum Ada Aktivitas Guru",
+              description = "Belum ada pengajar yang tercatat mengajar atau membimbing pada periode ini."
+            )
+          }
+        } else {
+          items(uiState.teacherActivities) { teacher ->
+            Card(
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(12.dp),
+              colors = CardDefaults.cardColors(containerColor = AppSurface),
+              border = BorderStroke(1.dp, BorderSubtle)
+            ) {
+              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                  Text(teacher.teacherName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                  Surface(
+                    color = EmeraldLight,
+                    shape = RoundedCornerShape(4.dp)
+                  ) {
+                    Text(
+                      text = "${teacher.activeTeachingDays} hari aktif",
+                      fontSize = 11.sp,
+                      color = IslamicGreenDark,
+                      fontWeight = FontWeight.SemiBold,
+                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                  }
+                }
+                Text(
+                  text = "Kelompok: ${teacher.groupNames.joinToString(", ").ifEmpty { "-" }}",
+                  fontSize = 12.sp,
+                  color = TextSecondary
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                  Text("Santri Bimbingan: ${teacher.assignedStudentsCount}", fontSize = 12.sp)
+                  Text(
+                    text = "Total Setoran: ${teacher.totalSetoran}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = IslamicGreenDark
+                  )
+                }
               }
             }
           }
@@ -204,37 +299,50 @@ fun AdminReportScreen(
           )
         }
 
-        item {
-          StudentDevelopmentLineChart(
-            title = "Tren Perkembangan Tilawah Santri",
-            points = listOf("10 Sep" to 14, "12 Sep" to 15, "15 Sep" to 16, "18 Sep" to 17, "20 Sep" to 18)
-          )
-        }
-
-        items(students) { student ->
-          Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = AppSurface),
-            border = BorderStroke(1.dp, BorderSubtle)
-          ) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
+        if (uiState.studentProgresses.isEmpty()) {
+          item {
+            EmptyStateCard(
+              title = "Belum Ada Santri",
+              description = "Tidak ada santri terdaftar pada periode yang dipilih."
+            )
+          }
+        } else {
+          items(uiState.studentProgresses) { student ->
+            Card(
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(12.dp),
+              colors = CardDefaults.cardColors(containerColor = AppSurface),
+              border = BorderStroke(1.dp, BorderSubtle)
             ) {
-              Column {
-                Text(student.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("Kelas ${student.className} • ${student.groupName}", fontSize = 11.sp, color = TextSecondary)
-                Text(student.currentLevel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = IslamicGreenDark)
-              }
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(student.studentName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                  Text("Kelas ${student.className} • ${student.groupName}", fontSize = 11.sp, color = TextSecondary)
+                  Text(
+                    text = student.latestStage,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = IslamicGreenDark
+                  )
+                }
 
-              Column(horizontalAlignment = Alignment.End) {
-                Text("Kehadiran: ${student.attendance.attendancePercentage}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StatusHadir)
-                Text("Setoran: ${student.attendance.total}x", fontSize = 11.sp, color = TextSecondary)
-                StatusBadge(text = student.lastStatus.label, statusType = student.lastStatus.name)
+                Column(horizontalAlignment = Alignment.End) {
+                  Text(
+                    text = "Kehadiran: ${student.attendancePercentage}%",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = StatusHadir
+                  )
+                  Text("Setoran: ${student.totalSetoran}x", fontSize = 11.sp, color = TextSecondary)
+                  val statusLabel = student.reportCardStatus ?: student.latestResult ?: "AKTIF"
+                  StatusBadge(text = statusLabel, statusType = statusLabel)
+                }
               }
             }
           }
@@ -249,24 +357,28 @@ fun AdminReportScreen(
             colors = CardDefaults.cardColors(containerColor = AppSurface),
             border = BorderStroke(1.dp, BorderSubtle)
           ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
               Text("Distribusi Kehadiran Seluruh Santri", fontWeight = FontWeight.Bold, fontSize = 14.sp)
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                   Text("Hadir", fontSize = 12.sp, color = TextSecondary)
-                  Text("92%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusHadir)
+                  Text("${uiState.hadirPercentage}%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusHadir)
+                  Text("(${uiState.attendanceHadir})", fontSize = 11.sp, color = TextMuted)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                   Text("Izin", fontSize = 12.sp, color = TextSecondary)
-                  Text("4%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusIzin)
+                  Text("${uiState.izinPercentage}%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusIzin)
+                  Text("(${uiState.attendanceIzin})", fontSize = 11.sp, color = TextMuted)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                   Text("Sakit", fontSize = 12.sp, color = TextSecondary)
-                  Text("3%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusSakit)
+                  Text("${uiState.sakitPercentage}%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusSakit)
+                  Text("(${uiState.attendanceSakit})", fontSize = 11.sp, color = TextMuted)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                   Text("Alpha", fontSize = 12.sp, color = TextSecondary)
-                  Text("1%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusAlpha)
+                  Text("${uiState.alphaPercentage}%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StatusAlpha)
+                  Text("(${uiState.attendanceAlpha})", fontSize = 11.sp, color = TextMuted)
                 }
               }
             }

@@ -19,8 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
-import com.example.model.TeacherStatus
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.components.*
 import com.example.ui.theme.*
 
@@ -31,10 +30,10 @@ fun AdminDashboardScreen(
   onNavigateToPeriods: () -> Unit,
   onNavigateToReports: () -> Unit,
   onLogout: () -> Unit = {},
+  viewModel: AdminDashboardViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
-  val pendingTeachers = DataProvider.teachers.filter { it.status == TeacherStatus.PENDING }
-  val recentLogs = DataProvider.auditLogs.take(5)
+  val uiState by viewModel.uiState.collectAsState()
 
   LazyColumn(
     modifier = modifier
@@ -79,9 +78,14 @@ fun AdminDashboardScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-              Icon(Icons.Default.DateRange, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(14.dp))
+              Icon(
+                Icons.Default.DateRange,
+                contentDescription = null,
+                tint = IslamicGreenPrimary,
+                modifier = Modifier.size(14.dp)
+              )
               Text(
-                text = DataProvider.currentPeriod.name,
+                text = uiState.activePeriod?.name ?: "Pilih Periode",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = IslamicGreenDark,
@@ -105,26 +109,26 @@ fun AdminDashboardScreen(
       }
     }
 
-    // Summary Cards Grid (8 stats: Guru Aktif, Guru Pending, Siswa Aktif, Kelompok Aktif, Total Setoran, Setoran Hari Ini, Report Card Final, Report Card Draft) (#24)
+    // Summary Cards Grid (8 real stats from Firestore)
     item {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Guru Aktif",
-            value = "14",
+            value = "${uiState.activeTeachersCount}",
             subtitle = "Terverifikasi",
             icon = Icons.Default.School,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag("stat_guru_aktif"),
             onClick = onNavigateToTeachers
           )
           StatCard(
             title = "Guru Pending",
-            value = "${pendingTeachers.size}",
-            subtitle = "Perlu verifikasi",
+            value = "${uiState.pendingTeachersCount}",
+            subtitle = if (uiState.pendingTeachersCount > 0) "Perlu verifikasi" else "Semua diverifikasi",
             icon = Icons.Default.PersonAdd,
-            iconTint = StatusPending,
-            iconBg = StatusUlangBg,
-            modifier = Modifier.weight(1f),
+            iconTint = if (uiState.pendingTeachersCount > 0) StatusPending else IslamicGreenPrimary,
+            iconBg = if (uiState.pendingTeachersCount > 0) StatusUlangBg else EmeraldLight,
+            modifier = Modifier.weight(1f).testTag("stat_guru_pending"),
             onClick = onNavigateToTeachers
           )
         }
@@ -132,88 +136,86 @@ fun AdminDashboardScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Siswa Aktif",
-            value = "148",
-            subtitle = "Santri terdaftar",
+            value = "${uiState.activeStudentsCount}",
+            subtitle = "Santri aktif terdaftar",
             icon = Icons.Default.Groups,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag("stat_siswa_aktif"),
             onClick = onNavigateToStudents
           )
           StatCard(
             title = "Kelompok Aktif",
-            value = "12",
-            subtitle = "Kelompok tahsin",
+            value = "${uiState.activeGroupsCount}",
+            subtitle = "Kelompok tahsin aktif",
             icon = Icons.Default.FolderShared,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testTag("stat_kelompok_aktif")
           )
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Total Setoran",
-            value = "1,240",
-            subtitle = "Semester ini",
+            value = "${uiState.totalSetoranCount}",
+            subtitle = "Periode berjalan",
             icon = Icons.Default.MenuBook,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag("stat_total_setoran"),
             onClick = onNavigateToReports
           )
           StatCard(
             title = "Setoran Hari Ini",
-            value = "86",
-            subtitle = "Input hari ini",
+            value = "${uiState.todaySetoranCount}",
+            subtitle = "Sudah disimak",
             icon = Icons.Default.CheckCircle,
             iconTint = StatusLanjut,
             iconBg = StatusLanjutBg,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).testTag("stat_setoran_hari_ini")
           )
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
-            title = "Report Card Final",
-            value = "92",
-            subtitle = "Selesai dinilai",
-            icon = Icons.Default.Verified,
-            iconTint = StatusFinal,
-            iconBg = StatusLanjutBg,
-            modifier = Modifier.weight(1f)
+            title = "Rapor Final",
+            value = "${uiState.reportCardFinalCount}",
+            subtitle = "Selesai difinalisasi",
+            icon = Icons.Default.Checklist,
+            iconTint = StatusHadir,
+            modifier = Modifier.weight(1f).testTag("stat_rapor_final"),
+            onClick = onNavigateToReports
           )
           StatCard(
-            title = "Report Card Draft",
-            value = "56",
-            subtitle = "Menunggu finalisasi",
-            icon = Icons.Default.EditNote,
-            iconTint = StatusDraft,
-            iconBg = StatusUlangBg,
-            modifier = Modifier.weight(1f)
+            title = "Rapor Draf",
+            value = "${uiState.reportCardDraftCount}",
+            subtitle = "Perlu finalisasi guru",
+            icon = Icons.Outlined.HourglassEmpty,
+            iconTint = StatusPending,
+            modifier = Modifier.weight(1f).testTag("stat_rapor_draft"),
+            onClick = onNavigateToReports
           )
         }
       }
     }
 
-    // Teacher Activity Chart (#24)
+    // Weekly Setoran Bar Chart from real Firestore records
     item {
       SimpleBarChart(
-        title = "Aktivitas Input Setoran Guru (7 Hari Terakhir)",
-        data = listOf(
-          "Sen" to 78,
-          "Sel" to 82,
-          "Rab" to 90,
-          "Kam" to 84,
-          "Jum" to 95,
-          "Sab" to 68,
-          "Min" to 86
-        ),
+        title = "Aktivitas Tilawah 7 Hari Terakhir",
+        data = uiState.weeklySetoranChart,
         barColor = IslamicGreenPrimary
       )
     }
 
-    // Student Progress Stage Breakdown (#24)
+    // Student Progress Stage Breakdown
     item {
-      ProgressStageBreakdown()
+      val stagesList = listOf(
+        Triple("IQRA 1 - 2", (uiState.stageCounts["Iqra 1"] ?: 0) + (uiState.stageCounts["Iqra 2"] ?: 0), Color(0xFF38BDF8)),
+        Triple("IQRA 3 - 4", (uiState.stageCounts["Iqra 3"] ?: 0) + (uiState.stageCounts["Iqra 4"] ?: 0), Color(0xFF34D399)),
+        Triple("IQRA 5 - 6", (uiState.stageCounts["Iqra 5"] ?: 0) + (uiState.stageCounts["Iqra 6"] ?: 0), IslamicGreenPrimary),
+        Triple("Al-Qur'an", uiState.stageCounts["Al-Qur'an"] ?: 0, EmeraldSecondary)
+      )
+      ProgressStageBreakdown(stages = stagesList)
     }
 
     // Pending Teacher Registrations with "Lihat Detail" (#24, #25)
-    if (pendingTeachers.isNotEmpty()) {
+    if (uiState.pendingTeachers.isNotEmpty()) {
       item {
         Card(
           modifier = Modifier.fillMaxWidth(),
@@ -248,11 +250,13 @@ fun AdminDashboardScreen(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = IslamicGreenPrimary,
-                modifier = Modifier.clickable { onNavigateToTeachers() }
+                modifier = Modifier
+                  .clickable { onNavigateToTeachers() }
+                  .testTag("btn_lihat_detail_guru_pending")
               )
             }
 
-            pendingTeachers.forEach { teacher ->
+            uiState.pendingTeachers.forEach { teacher ->
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
@@ -262,7 +266,7 @@ fun AdminDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Column {
-                  Text(teacher.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                  Text(teacher.name.ifBlank { "Guru Baru" }, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                   Text(teacher.email, fontSize = 11.sp, color = TextSecondary)
                 }
 
@@ -293,37 +297,45 @@ fun AdminDashboardScreen(
             color = TextPrimary
           )
 
-          recentLogs.forEach { log ->
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Box(
-                modifier = Modifier
-                  .size(8.dp)
-                  .background(IslamicGreenPrimary, RoundedCornerShape(4.dp))
-              )
-
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = "${log.actor} (${log.role}): ${log.action}",
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = TextPrimary
+          if (uiState.recentLogs.isEmpty()) {
+            Text(
+              text = "Belum ada aktivitas tercatat pada sistem.",
+              fontSize = 12.sp,
+              color = TextMuted
+            )
+          } else {
+            uiState.recentLogs.forEach { log ->
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Box(
+                  modifier = Modifier
+                    .size(8.dp)
+                    .background(IslamicGreenPrimary, RoundedCornerShape(4.dp))
                 )
+
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "${log.role.uppercase()}: ${log.action}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                  )
+                  Text(
+                    text = log.details,
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                  )
+                }
+
                 Text(
-                  text = log.details,
-                  fontSize = 11.sp,
-                  color = TextSecondary
+                  text = log.timestamp.split("•").lastOrNull()?.trim() ?: "",
+                  fontSize = 10.sp,
+                  color = TextMuted
                 )
               }
-
-              Text(
-                text = log.timestamp.split("•").lastOrNull()?.trim() ?: "",
-                fontSize = 10.sp,
-                color = TextMuted
-              )
             }
           }
         }

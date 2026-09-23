@@ -18,6 +18,20 @@ object DateUtils {
     return dateTimeFormat.format(timestamp.toDate())
   }
 
+  fun isToday(timestamp: Timestamp?): Boolean {
+    if (timestamp == null) return false
+    val cal1 = java.util.Calendar.getInstance()
+    cal1.time = timestamp.toDate()
+    val cal2 = java.util.Calendar.getInstance()
+    return cal1.get(java.util.Calendar.YEAR) == cal2.get(java.util.Calendar.YEAR) &&
+      cal1.get(java.util.Calendar.DAY_OF_YEAR) == cal2.get(java.util.Calendar.DAY_OF_YEAR)
+  }
+
+  fun formatShortDate(timestamp: Timestamp?): String {
+    if (timestamp == null) return "-"
+    return SimpleDateFormat("dd MMM", Locale("id", "ID")).format(timestamp.toDate())
+  }
+
   fun parseToTimestamp(dateStr: String): Timestamp {
     val formats = listOf(
       SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")),

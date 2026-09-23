@@ -48,3 +48,6 @@ val GradeB = Color(0xFF2563EB)
 val GradeC = Color(0xFFD97706)
 val GradeD = Color(0xFFDC2626)
 
+val GoldPrimary = Color(0xFFF59E0B)
+val GoldDark = Color(0xFFB45309)
+

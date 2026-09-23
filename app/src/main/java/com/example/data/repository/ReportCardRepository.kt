@@ -193,4 +193,30 @@ class ReportCardRepository(
     )
     collection.document(docId).update(updates).await()
   }
+
+  suspend fun getReportCardsForPeriod(periodId: String): Result<List<ReportCardDocument>> = runCatching {
+    val snapshot = collection
+      .whereEqualTo("periodId", periodId)
+      .get()
+      .await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(ReportCardDocument::class.java)?.copy(id = doc.id)
+    }
+  }
+
+  fun observeReportCardsForPeriod(periodId: String): Flow<List<ReportCardDocument>> = callbackFlow {
+    val registration = collection
+      .whereEqualTo("periodId", periodId)
+      .addSnapshotListener { snapshot, error ->
+        if (error != null) {
+          trySend(emptyList())
+          return@addSnapshotListener
+        }
+        val items = snapshot?.documents?.mapNotNull { doc ->
+          doc.toObject(ReportCardDocument::class.java)?.copy(id = doc.id)
+        } ?: emptyList()
+        trySend(items)
+      }
+    awaitClose { registration.remove() }
+  }
 }

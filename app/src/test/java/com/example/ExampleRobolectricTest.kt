@@ -18,26 +18,4 @@ class ExampleRobolectricTest {
     val appName = context.getString(R.string.app_name)
     assertEquals("IQRAapp", appName)
   }
-
-  @Test
-  fun `verify setoran recording adds to history`() {
-    val initialCount = com.example.data.DataProvider.setoranHistory.size
-    val record = com.example.model.SetoranRecord(
-      id = "TEST-REC",
-      studentId = "S1",
-      studentName = "Fatimah Zahra",
-      className = "2A",
-      groupName = "Tahsin 1A",
-      timestamp = "20 Sep 2026",
-      teacherName = "Ustadz Ahmad",
-      attendance = com.example.model.AttendanceStatus.HADIR,
-      learningType = com.example.model.LearningType.IQRA,
-      iqraTahap = "IQRA 3",
-      iqraHalaman = 18,
-      hasil = com.example.model.ResultStatus.LANJUT,
-      notes = "Bagus"
-    )
-    com.example.data.DataProvider.addSetoran(record)
-    assertEquals(initialCount + 1, com.example.data.DataProvider.setoranHistory.size)
-  }
 }

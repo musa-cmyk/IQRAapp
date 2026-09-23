@@ -5,32 +5,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
-import com.example.model.MaterialType
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.firestore.MaterialDocType
 import com.example.ui.components.ProgressBarCustom
 import com.example.ui.components.StatCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.*
+import com.example.util.DateUtils
 
 @Composable
 fun TeacherHomeScreen(
@@ -40,250 +35,167 @@ fun TeacherHomeScreen(
   onNavigateToGroups: () -> Unit,
   onNavigateToStudents: () -> Unit,
   onLogout: () -> Unit = {},
+  viewModel: TeacherHomeViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
-  val teacher = DataProvider.loggedInTeacher
-  // TODO: Transitional - Setoran and Materials remain in DataProvider for Batch 2C
-  val recentSetoran = DataProvider.setoranHistory.take(4)
-  val materials = DataProvider.materials.take(4)
-
-  val periodRepository = remember { com.example.data.repository.PeriodRepository() }
-  val activePeriodDoc by periodRepository.observeActivePeriod().collectAsState(initial = null)
-  val hasActivePeriod = activePeriodDoc != null && activePeriodDoc!!.status == com.example.model.firestore.PeriodDocStatus.ACTIVE.name
+  val uiState by viewModel.uiState.collectAsState()
 
   LazyColumn(
     modifier = modifier
       .fillMaxSize()
       .background(AppBackground),
     contentPadding = PaddingValues(16.dp),
-    verticalArrangement = Arrangement.spacedBy(18.dp)
+    verticalArrangement = Arrangement.spacedBy(16.dp)
   ) {
-    // 1. Header Greeting & Active Period
+    // 1. Welcome Card (#28)
     item {
       Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
-        border = BorderStroke(1.dp, BorderSubtle)
-      ) {
-        Column(
-          modifier = Modifier.padding(18.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Surface(
-              color = if (hasActivePeriod) EmeraldLight else Color(0xFFFEF2F2),
-              shape = RoundedCornerShape(8.dp)
-            ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-              ) {
-                Icon(
-                  Icons.Outlined.CalendarToday,
-                  contentDescription = null,
-                  tint = if (hasActivePeriod) IslamicGreenPrimary else StatusAlpha,
-                  modifier = Modifier.size(12.dp)
-                )
-                Text(
-                  text = if (hasActivePeriod) activePeriodDoc!!.name else "Belum Ada Periode Aktif",
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = if (hasActivePeriod) IslamicGreenDark else StatusAlpha
-                )
-              }
-            }
-
-            Surface(
-              color = if (hasActivePeriod) Color(0xFFEFF6FF) else Color(0xFFFEF2F2),
-              shape = RoundedCornerShape(8.dp)
-            ) {
-              Text(
-                text = if (hasActivePeriod) "KBM Aktif" else "Tidak Aktif",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (hasActivePeriod) Color(0xFF1D4ED8) else StatusAlpha,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-              )
-            }
-          }
-
-          Spacer(modifier = Modifier.height(2.dp))
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Column(modifier = Modifier.weight(1f)) {
-              Text(
-                text = "Assalamu'alaikum,",
-                fontSize = 14.sp,
-                color = TextSecondary
-              )
-              Text(
-                text = teacher.name,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-              )
-            }
-
-            IconButton(
-              onClick = onLogout,
-              modifier = Modifier.testTag("btn_teacher_logout")
-            ) {
-              Icon(
-                Icons.Default.Logout,
-                contentDescription = "Keluar Akun",
-                tint = TextSecondary,
-                modifier = Modifier.size(20.dp)
-              )
-            }
-          }
-        }
-      }
-    }
-
-    // 2. Operational Summary Cards (4 stats: Kelompok Saya, Siswa Saya, Setoran Hari Ini, Belum Tercatat)
-    item {
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-          StatCard(
-            title = "Kelompok Saya",
-            value = "2",
-            subtitle = "Tahsin 1A & 1B",
-            icon = Icons.Outlined.Groups,
-            modifier = Modifier
-              .weight(1f)
-              .testTag("stat_kelompok_saya"),
-            onClick = onNavigateToGroups
-          )
-          StatCard(
-            title = "Siswa Saya",
-            value = "24",
-            subtitle = "Total bimbingan",
-            icon = Icons.Outlined.School,
-            modifier = Modifier
-              .weight(1f)
-              .testTag("stat_siswa_saya"),
-            onClick = onNavigateToStudents
-          )
-        }
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-          StatCard(
-            title = "Setoran Hari Ini",
-            value = "18",
-            subtitle = "Sudah disimak",
-            icon = Icons.Default.CheckCircle,
-            iconTint = StatusLanjut,
-            iconBg = StatusLanjutBg,
-            modifier = Modifier.weight(1f)
-          )
-          StatCard(
-            title = "Belum Tercatat",
-            value = "6",
-            subtitle = "Perlu disimak",
-            icon = Icons.Outlined.PendingActions,
-            iconTint = StatusUlang,
-            iconBg = StatusUlangBg,
-            modifier = Modifier.weight(1f)
-          )
-        }
-      }
-    }
-
-    // 3. Primary CTA: "Mulai Setoran" (Visually prominent!)
-    item {
-      Surface(
-        onClick = onNavigateToSetoran,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 2.dp,
         modifier = Modifier
           .fillMaxWidth()
-          .testTag("btn_mulai_setoran")
+          .testTag("teacher_welcome_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
       ) {
         Box(
           modifier = Modifier
             .fillMaxWidth()
             .background(
-              Brush.horizontalGradient(
-                colors = listOf(IslamicGreenPrimary, Color(0xFF15803D))
+              brush = Brush.horizontalGradient(
+                colors = listOf(IslamicGreenPrimary, IslamicGreenDark)
               )
             )
             .padding(18.dp)
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(14.dp)
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically
             ) {
-              Box(
-                modifier = Modifier
-                  .size(44.dp)
-                  .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-              ) {
-                Icon(
-                  Icons.Default.MenuBook,
-                  contentDescription = null,
-                  tint = Color.White,
-                  modifier = Modifier.size(24.dp)
-                )
-              }
               Column {
                 Text(
-                  text = "Mulai Setoran",
+                  text = "Assalamu'alaikum,",
+                  fontSize = 13.sp,
+                  color = Color.White.copy(alpha = 0.85f)
+                )
+                Text(
+                  text = uiState.teacherProfile?.name ?: "Ustadz / Ustadzah",
                   fontSize = 18.sp,
                   fontWeight = FontWeight.Bold,
                   color = Color.White
                 )
+              }
+
+              Surface(
+                color = GoldPrimary,
+                shape = RoundedCornerShape(20.dp)
+              ) {
                 Text(
-                  text = "Input cepat kehadiran & hasil tilawah",
-                  fontSize = 12.sp,
-                  color = Color.White.copy(alpha = 0.85f)
+                  text = if (uiState.hasActivePeriod) uiState.activePeriod?.name ?: "Periode Aktif" else "Tidak Ada Periode Aktif",
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(0xFF2C2000),
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
               }
             }
 
-            Icon(
-              Icons.Default.ArrowForwardIos,
-              contentDescription = null,
-              tint = Color.White,
-              modifier = Modifier.size(16.dp)
+            Text(
+              text = "Kelompok Saya: ${uiState.groupsSubtitle}",
+              fontSize = 12.sp,
+              color = Color.White.copy(alpha = 0.9f)
             )
+
+            // Reminder jika ada siswa yang belum setor hari ini
+            if (uiState.belumTercatatCount > 0) {
+              Surface(
+                color = Color.White.copy(alpha = 0.15f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                  Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    tint = GoldPrimary,
+                    modifier = Modifier.size(14.dp)
+                  )
+                  Text(
+                    text = "${uiState.belumTercatatCount} santri belum dicatat tilawah/kehadiran hari ini",
+                    fontSize = 11.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.Medium
+                  )
+                }
+              }
+            }
           }
         }
       }
     }
 
-    // 4. Progress Hari Ini (18 / 24 siswa sudah tercatat)
+    // 2. Ringkasan Aktivitas / Stat Cards (#28)
+    item {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
+        StatCard(
+          title = "Kelompok Binaan",
+          value = "${uiState.groupsCount}",
+          subtitle = "Semester ini",
+          icon = Icons.Default.Groups,
+          iconBg = EmeraldLight,
+          iconTint = IslamicGreenPrimary,
+          modifier = Modifier
+            .weight(1f)
+            .clickable { onNavigateToGroups() }
+            .testTag("stat_card_kelompok")
+        )
+
+        StatCard(
+          title = "Total Santri",
+          value = "${uiState.studentsCount}",
+          subtitle = "Teralokasi",
+          icon = Icons.Default.Person,
+          iconBg = Color(0xFFEFF6FF),
+          iconTint = Color(0xFF2563EB),
+          modifier = Modifier
+            .weight(1f)
+            .clickable { onNavigateToStudents() }
+            .testTag("stat_card_santri")
+        )
+
+        StatCard(
+          title = "Setoran Hari Ini",
+          value = "${uiState.todaySetoranCount}",
+          subtitle = "Tercatat",
+          icon = Icons.Default.CheckCircle,
+          iconBg = Color(0xFFFEF3C7),
+          iconTint = GoldDark,
+          modifier = Modifier
+            .weight(1f)
+            .clickable { onNavigateToSetoran() }
+            .testTag("stat_card_setoran")
+        )
+      }
+    }
+
+    // 3. Status Periode (#28)
     item {
       Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = AppSurface),
         border = BorderStroke(1.dp, BorderSubtle)
       ) {
         Column(
-          modifier = Modifier.padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp)
+          modifier = Modifier.padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -291,100 +203,223 @@ fun TeacherHomeScreen(
             verticalAlignment = Alignment.CenterVertically
           ) {
             Text(
-              text = "Progress Setoran Hari Ini",
-              fontSize = 14.sp,
+              text = "Status Periode Akademik",
+              fontSize = 13.sp,
               fontWeight = FontWeight.Bold,
               color = TextPrimary
             )
-            Text(
-              text = "Tahsin 1A",
-              fontSize = 12.sp,
-              color = TextSecondary,
-              fontWeight = FontWeight.Medium
+            StatusBadge(
+              text = if (uiState.hasActivePeriod) "Aktif" else "Tutup",
+              statusType = if (uiState.hasActivePeriod) "Aktif" else "Tutup"
             )
           }
 
-          ProgressBarCustom(completed = 18, total = 24)
-        }
-      }
-    }
-
-    // 5. Aktivitas Terbaru
-    item {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            text = "Aktivitas Terbaru",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-          )
-          Text(
-            text = "Lihat Semua",
-            fontSize = 12.sp,
-            color = IslamicGreenPrimary,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clickable { onNavigateToStudents() }
-          )
-        }
-
-        recentSetoran.forEach { record ->
-          Card(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable { onNavigateToStudentDetail(record.studentId) },
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = AppSurface),
-            border = BorderStroke(1.dp, BorderSubtle)
-          ) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-              ) {
-                Text(
-                  text = record.studentName,
-                  fontSize = 14.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = TextPrimary
-                )
-                Text(
-                  text = if (record.learningType == com.example.model.LearningType.IQRA) {
-                    "${record.iqraTahap} • Halaman ${record.iqraHalaman}"
-                  } else {
-                    "Al-Qur'an • Surah ${record.quranSurah}: ${record.quranAyatMulai}-${record.quranAyatAkhir}"
-                  },
-                  fontSize = 12.sp,
-                  color = TextSecondary
-                )
-                Text(
-                  text = record.timestamp,
-                  fontSize = 11.sp,
-                  color = TextMuted
-                )
-              }
-
-              StatusBadge(
-                text = record.hasil.label,
-                statusType = record.hasil.name
-              )
-            }
+          if (uiState.hasActivePeriod) {
+            val period = uiState.activePeriod!!
+            Text(
+              text = "${period.name} (${period.academicYear})",
+              fontSize = 14.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = IslamicGreenDark
+            )
+            val startText = DateUtils.formatDisplay(period.startAt) ?: "-"
+            val endText = DateUtils.formatDisplay(period.endAt) ?: "-"
+            Text(
+              text = "Berlangsung: $startText s.d. $endText",
+              fontSize = 12.sp,
+              color = TextSecondary
+            )
+          } else {
+            Text(
+              text = "Tidak ada periode aktif saat ini. Pengisian setoran baru dibatasi.",
+              fontSize = 12.sp,
+              color = StatusAlpha
+            )
           }
         }
       }
     }
 
-    // 6. Materi Terbaru (Panduan IQRA, Video Tahsin, PDF Pembelajaran, Materi Qur'an)
+    // 4. Shortcut Input Cepat Setoran & Navigasi Utama (#28)
+    item {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = "Aksi Cepat",
+          fontSize = 16.sp,
+          fontWeight = FontWeight.Bold,
+          color = TextPrimary
+        )
+
+        Button(
+          onClick = { onNavigateToSetoran() },
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .testTag("btn_shortcut_setoran"),
+          shape = RoundedCornerShape(12.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary)
+        ) {
+          Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = Color.White)
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(
+            text = "Input Setoran & Kehadiran Cepat",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+          )
+        }
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          OutlinedButton(
+            onClick = { onNavigateToGroups() },
+            modifier = Modifier
+              .weight(1f)
+              .testTag("btn_quick_kelompok"),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, BorderSubtle),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+          ) {
+            Icon(Icons.Default.Groups, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Kelompok", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+          }
+
+          OutlinedButton(
+            onClick = { onNavigateToStudents() },
+            modifier = Modifier
+              .weight(1f)
+              .testTag("btn_quick_santri"),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, BorderSubtle),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+          ) {
+            Icon(Icons.Default.People, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Santri", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+          }
+
+          OutlinedButton(
+            onClick = { onNavigateToMaterials() },
+            modifier = Modifier
+              .weight(1f)
+              .testTag("btn_quick_materi"),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, BorderSubtle),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+          ) {
+            Icon(Icons.Default.MenuBook, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Materi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+          }
+        }
+      }
+    }
+
+    // 5. Riwayat Setoran Terbaru (#28)
+    item {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          text = "Aktivitas Setoran Terbaru",
+          fontSize = 16.sp,
+          fontWeight = FontWeight.Bold,
+          color = TextPrimary
+        )
+        Text(
+          text = "Lihat Semua",
+          fontSize = 12.sp,
+          color = IslamicGreenPrimary,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier
+            .clickable { onNavigateToSetoran() }
+            .testTag("btn_lihat_semua_setoran")
+        )
+      }
+    }
+
+    if (uiState.recentActivities.isEmpty()) {
+      item {
+        Card(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(12.dp),
+          colors = CardDefaults.cardColors(containerColor = AppSurface),
+          border = BorderStroke(1.dp, BorderSubtle)
+        ) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Icon(Icons.Default.HistoryEdu, contentDescription = null, tint = TextMuted, modifier = Modifier.size(32.dp))
+            Text("Belum ada rekaman setoran pada periode ini", fontSize = 13.sp, color = TextSecondary)
+          }
+        }
+      }
+    } else {
+      items(uiState.recentActivities) { item ->
+        val record = item.record
+        Card(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onNavigateToStudentDetail(record.studentId) }
+            .testTag("recent_setoran_item_${record.id}"),
+          shape = RoundedCornerShape(12.dp),
+          colors = CardDefaults.cardColors(containerColor = AppSurface),
+          border = BorderStroke(1.dp, BorderSubtle)
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+              Text(
+                text = item.studentName,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+              )
+              Text(
+                text = if (record.learningType == "IQRA") {
+                  "IQRA ${record.iqraLevel ?: 1} • Halaman ${record.iqraPage ?: 1}"
+                } else if (record.learningType == "QURAN") {
+                  "Al-Qur'an • Surah ${record.quranSurah ?: "-"}: ${record.quranAyatStart ?: 1}-${record.quranAyatEnd ?: 1}"
+                } else {
+                  "Kehadiran: ${record.attendance}"
+                },
+                fontSize = 12.sp,
+                color = TextSecondary
+              )
+              Text(
+                text = DateUtils.formatDateTime(record.recordedAt),
+                fontSize = 11.sp,
+                color = TextMuted
+              )
+            }
+
+            StatusBadge(
+              text = record.result ?: record.attendance,
+              statusType = record.result ?: record.attendance
+            )
+          }
+        }
+      }
+    }
+
+    // 6. Materi Terbaru dari Firestore
     item {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -403,80 +438,95 @@ fun TeacherHomeScreen(
             fontSize = 12.sp,
             color = IslamicGreenPrimary,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clickable { onNavigateToMaterials() }
+            modifier = Modifier
+              .clickable { onNavigateToMaterials() }
+              .testTag("btn_buka_modul_materi")
           )
         }
 
-        materials.forEach { mat ->
-          Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = AppSurface),
-            border = BorderStroke(1.dp, BorderSubtle)
-          ) {
-            Row(
+        if (uiState.materials.isEmpty()) {
+          Text(
+            text = "Belum ada materi pembelajaran yang dipublikasikan.",
+            fontSize = 12.sp,
+            color = TextMuted,
+            modifier = Modifier.padding(vertical = 8.dp)
+          )
+        } else {
+          uiState.materials.take(3).forEach { mat ->
+            Card(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-              verticalAlignment = Alignment.CenterVertically
+                .clickable { onNavigateToMaterials() }
+                .testTag("home_material_item_${mat.id}"),
+              shape = RoundedCornerShape(12.dp),
+              colors = CardDefaults.cardColors(containerColor = AppSurface),
+              border = BorderStroke(1.dp, BorderSubtle)
             ) {
-              Box(
+              Row(
                 modifier = Modifier
-                  .size(40.dp)
-                  .background(
-                    when (mat.type) {
-                      MaterialType.VIDEO -> Color(0xFFFEE2E2)
-                      MaterialType.PDF -> Color(0xFFEFF6FF)
-                      else -> EmeraldLight
+                  .fillMaxWidth()
+                  .padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Box(
+                  modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                      when (mat.type) {
+                        MaterialDocType.VIDEO.name -> Color(0xFFFEE2E2)
+                        MaterialDocType.PDF.name -> Color(0xFFEFF6FF)
+                        else -> EmeraldLight
+                      },
+                      RoundedCornerShape(8.dp)
+                    ),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Icon(
+                    imageVector = when (mat.type) {
+                      MaterialDocType.VIDEO.name -> Icons.Default.PlayCircle
+                      MaterialDocType.PDF.name -> Icons.Default.PictureAsPdf
+                      MaterialDocType.LINK.name -> Icons.Default.Link
+                      else -> Icons.Default.MenuBook
                     },
-                    RoundedCornerShape(8.dp)
-                  ),
-                contentAlignment = Alignment.Center
-              ) {
-                Icon(
-                  imageVector = when (mat.type) {
-                    MaterialType.VIDEO -> Icons.Default.PlayCircle
-                    MaterialType.PDF -> Icons.Default.PictureAsPdf
-                    MaterialType.LINK -> Icons.Default.Link
-                    MaterialType.IQRA_GUIDE -> Icons.Default.MenuBook
-                  },
-                  contentDescription = null,
-                  tint = when (mat.type) {
-                    MaterialType.VIDEO -> Color(0xFFDC2626)
-                    MaterialType.PDF -> Color(0xFF2563EB)
-                    else -> IslamicGreenPrimary
-                  },
-                  modifier = Modifier.size(20.dp)
-                )
-              }
+                    contentDescription = null,
+                    tint = when (mat.type) {
+                      MaterialDocType.VIDEO.name -> Color(0xFFDC2626)
+                      MaterialDocType.PDF.name -> Color(0xFF2563EB)
+                      else -> IslamicGreenPrimary
+                    },
+                    modifier = Modifier.size(20.dp)
+                  )
+                }
 
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = mat.title,
-                  fontSize = 13.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = TextPrimary,
-                  maxLines = 1
-                )
-                Text(
-                  text = mat.category,
-                  fontSize = 11.sp,
-                  color = TextSecondary
-                )
-              }
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = mat.title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                    maxLines = 1
+                  )
+                  Text(
+                    text = mat.category,
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                  )
+                }
 
-              Surface(
-                color = Color(0xFFF1F5F9),
-                shape = RoundedCornerShape(6.dp)
-              ) {
-                Text(
-                  text = if (mat.type == MaterialType.PDF) "Lihat PDF" else "Buka",
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = IslamicGreenPrimary,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                Surface(
+                  onClick = onNavigateToMaterials,
+                  color = Color(0xFFF1F5F9),
+                  shape = RoundedCornerShape(6.dp)
+                ) {
+                  Text(
+                    text = if (mat.type == MaterialDocType.PDF.name) "Lihat PDF" else "Buka",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = IslamicGreenPrimary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                  )
+                }
               }
             }
           }

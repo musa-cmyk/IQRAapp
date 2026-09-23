@@ -27,7 +27,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
 import com.example.data.auth.AuthRepository
 import com.example.data.user.UserRepository
 import com.example.model.UserProfile
@@ -81,6 +80,7 @@ fun IqraAppRoot() {
   // Admin navigation state
   var adminTab by remember { mutableStateOf(AdminTab.DASHBOARD) }
   var showPdfPreview by remember { mutableStateOf(false) }
+  var selectedPeriodIdForPdf by remember { mutableStateOf("") }
 
   // Scenario Quick Guide Sheet
   var showScenarioModal by remember { mutableStateOf(false) }
@@ -93,12 +93,6 @@ fun IqraAppRoot() {
       val restored = authRepository.restoreSession()
       if (restored != null && restored.isActive) {
         currentUserProfile = restored
-        if (restored.isTeacher) {
-          val existing = DataProvider.teachers.find {
-            it.email.equals(restored.email, ignoreCase = true) || it.id == restored.uid
-          }
-          DataProvider.loggedInTeacher = existing ?: restored.toTeacher()
-        }
       } else {
         currentUserProfile = null
       }
@@ -129,12 +123,6 @@ fun IqraAppRoot() {
           }
         } else {
           currentUserProfile = updatedProfile
-          if (updatedProfile.isTeacher) {
-            val existing = DataProvider.teachers.find {
-              it.email.equals(updatedProfile.email, ignoreCase = true) || it.id == updatedProfile.uid
-            }
-            DataProvider.loggedInTeacher = existing ?: updatedProfile.toTeacher()
-          }
         }
       }
     }
@@ -235,10 +223,6 @@ fun IqraAppRoot() {
             if (profile.isAdmin) {
               adminTab = AdminTab.DASHBOARD
             } else {
-              val existing = DataProvider.teachers.find {
-                it.email.equals(profile.email, ignoreCase = true) || it.id == profile.uid
-              }
-              DataProvider.loggedInTeacher = existing ?: profile.toTeacher()
               teacherTab = TeacherTab.HOME
             }
           },
@@ -338,20 +322,22 @@ fun IqraAppRoot() {
                 }
               }
 
-              // Scenario Guide icon button
-              IconButton(
-                onClick = { showScenarioModal = true },
-                modifier = Modifier
-                  .size(32.dp)
-                  .background(EmeraldLight, CircleShape)
-                  .testTag("btn_scenario_guide")
-              ) {
-                Icon(
-                  Icons.Default.Tune,
-                  contentDescription = "Skenario Prototype",
-                  tint = IslamicGreenDark,
-                  modifier = Modifier.size(18.dp)
-                )
+              // Scenario Guide icon button (DEBUG only)
+              if (com.example.BuildConfig.DEBUG) {
+                IconButton(
+                  onClick = { showScenarioModal = true },
+                  modifier = Modifier
+                    .size(32.dp)
+                    .background(EmeraldLight, CircleShape)
+                    .testTag("btn_scenario_guide")
+                ) {
+                  Icon(
+                    Icons.Default.Tune,
+                    contentDescription = "Skenario Prototype",
+                    tint = IslamicGreenDark,
+                    modifier = Modifier.size(18.dp)
+                  )
+                }
               }
 
               // Logout button in header
@@ -374,6 +360,11 @@ fun IqraAppRoot() {
 
           // Admin horizontal sub-tabs (ONLY visible when role is ADMIN!)
           if (currentRole == UserRole.ADMIN && !showPdfPreview) {
+            val allTeachers by userRepository.observeAllTeachers().collectAsState(initial = emptyList())
+            val pendingTeacherCount = remember(allTeachers) {
+              allTeachers.count { it.status.equals("PENDING", ignoreCase = true) }
+            }
+
             ScrollableTabRow(
               selectedTabIndex = adminTab.ordinal,
               edgePadding = 12.dp,
@@ -390,7 +381,7 @@ fun IqraAppRoot() {
                     Text(
                       text = when (tab) {
                         AdminTab.DASHBOARD -> "Dashboard"
-                        AdminTab.GURU -> "Guru (${DataProvider.teachers.count { it.status == com.example.model.TeacherStatus.PENDING }})"
+                        AdminTab.GURU -> if (pendingTeacherCount > 0) "Guru ($pendingTeacherCount)" else "Guru"
                         AdminTab.SISWA -> "Siswa"
                         AdminTab.PERIODE -> "Periode"
                         AdminTab.MATERI -> "Materi"
@@ -523,6 +514,7 @@ fun IqraAppRoot() {
         // ADMIN ROLE
         if (showPdfPreview) {
           PdfReportPreviewScreen(
+            periodId = selectedPeriodIdForPdf,
             onBack = { showPdfPreview = false }
           )
         } else {
@@ -539,7 +531,10 @@ fun IqraAppRoot() {
             AdminTab.PERIODE -> AdminPeriodManagementScreen()
             AdminTab.MATERI -> AdminMaterialManagementScreen()
             AdminTab.LAPORAN -> AdminReportScreen(
-              onNavigateToPdfPreview = { showPdfPreview = true }
+              onNavigateToPdfPreview = { periodId ->
+                selectedPeriodIdForPdf = periodId
+                showPdfPreview = true
+              }
             )
             AdminTab.LOG -> AdminAuditLogScreen()
           }
@@ -548,8 +543,8 @@ fun IqraAppRoot() {
     }
   }
 
-  // 9 Required Scenarios Quick Selector Modal
-  if (showScenarioModal) {
+  // 9 Required Scenarios Quick Selector Modal (DEBUG only)
+  if (com.example.BuildConfig.DEBUG && showScenarioModal) {
     AlertDialog(
       onDismissRequest = { showScenarioModal = false },
       title = {

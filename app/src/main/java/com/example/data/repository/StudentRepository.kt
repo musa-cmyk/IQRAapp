@@ -97,4 +97,11 @@ class StudentRepository(
     )
     collection.document(studentId).update(updates).await()
   }
+
+  suspend fun getAllStudentsOnce(): Result<List<StudentDocument>> = runCatching {
+    val snapshot = collection.get().await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(StudentDocument::class.java)?.copy(id = doc.id)
+    }
+  }
 }

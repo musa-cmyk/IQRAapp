@@ -195,13 +195,14 @@ fun StudentDevelopmentLineChart(
 
 @Composable
 fun ProgressStageBreakdown(
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  stages: List<Triple<String, Int, Color>> = emptyList()
 ) {
-  val stages = listOf(
-    Triple("IQRA 1 - 2", 34, Color(0xFF38BDF8)),
-    Triple("IQRA 3 - 4", 58, Color(0xFF34D399)),
-    Triple("IQRA 5 - 6", 32, IslamicGreenPrimary),
-    Triple("Al-Qur'an", 24, EmeraldSecondary)
+  val displayStages = if (stages.isNotEmpty()) stages else listOf(
+    Triple("IQRA 1 - 2", 0, Color(0xFF38BDF8)),
+    Triple("IQRA 3 - 4", 0, Color(0xFF34D399)),
+    Triple("IQRA 5 - 6", 0, IslamicGreenPrimary),
+    Triple("Al-Qur'an", 0, EmeraldSecondary)
   )
 
   Card(
@@ -220,7 +221,7 @@ fun ProgressStageBreakdown(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      val total = stages.sumOf { it.second }
+      val total = displayStages.sumOf { it.second }
 
       // Horizontal multi-color bar
       Row(
@@ -229,13 +230,24 @@ fun ProgressStageBreakdown(
           .height(14.dp)
           .border(0.5.dp, BorderSubtle, RoundedCornerShape(7.dp))
       ) {
-        stages.forEach { (_, count, color) ->
-          val weight = count.toFloat() / total.toFloat()
+        if (total > 0) {
+          displayStages.forEach { (_, count, color) ->
+            if (count > 0) {
+              val weight = count.toFloat() / total.toFloat()
+              Box(
+                modifier = Modifier
+                  .weight(weight)
+                  .fillMaxHeight()
+                  .background(color)
+              )
+            }
+          }
+        } else {
           Box(
             modifier = Modifier
-              .weight(weight)
+              .fillMaxWidth()
               .fillMaxHeight()
-              .background(color)
+              .background(Color(0xFFE2E8F0))
           )
         }
       }
@@ -246,7 +258,7 @@ fun ProgressStageBreakdown(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
       ) {
-        stages.forEach { (label, count, color) ->
+        displayStages.forEach { (label, count, color) ->
           Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)

@@ -38,6 +38,32 @@ class AuditRepository(
     docRef.id
   }
 
+  suspend fun logAudit(
+    actorId: String,
+    actorRole: String,
+    action: String,
+    entityType: String,
+    entityId: String,
+    details: String,
+    periodId: String? = null,
+    before: Map<String, Any?>? = null,
+    after: Map<String, Any?>? = null
+  ): Result<String> {
+    return logAction(
+      AuditLogDocument(
+        actorId = actorId,
+        actorRole = actorRole,
+        action = action,
+        entityType = entityType,
+        entityId = entityId,
+        details = details,
+        periodId = periodId,
+        before = before,
+        after = after
+      )
+    )
+  }
+
   fun observeAuditLogs(periodId: String? = null, limit: Long = 50): Flow<List<AuditLogDocument>> = callbackFlow {
     var query: Query = collection.orderBy("createdAt", Query.Direction.DESCENDING)
     if (!periodId.isNullOrBlank()) {
