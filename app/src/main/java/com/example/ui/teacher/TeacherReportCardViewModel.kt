@@ -74,6 +74,7 @@ data class TeacherReportCardUiState(
 
 class TeacherReportCardViewModel(
   private val studentId: String,
+  private val periodId: String? = null,
   private val reportCardRepository: ReportCardRepository = ReportCardRepository(),
   private val studentRepository: StudentRepository = StudentRepository(),
   private val periodRepository: PeriodRepository = PeriodRepository(),
@@ -111,73 +112,122 @@ class TeacherReportCardViewModel(
         return@launch
       }
 
-      // 2. Fetch active period
-      val activePeriod = periodRepository.observeActivePeriod().firstOrNull()
-      if (activePeriod == null) {
+      // 2. Resolve period and report card
+      // Supports both ACTIVE period and CLOSED period access
+      var targetPeriod: PeriodDocument? = null
+      var existingReport: ReportCardDocument? = null
+
+      if (!periodId.isNullOrBlank()) {
+        targetPeriod = periodRepository.getPeriod(periodId).getOrNull()
+        existingReport = reportCardRepository.getReportCard(periodId, studentId).getOrNull()
+      } else {
+        // Query existing report cards for this student across periods
+        val existingCards = reportCardRepository.getReportCardsForStudent(studentId).getOrDefault(emptyList())
+        val activePeriod = periodRepository.getActivePeriod().getOrNull() ?: periodRepository.observeActivePeriod().firstOrNull()
+
+        if (activePeriod != null) {
+          val activeCard = existingCards.find { it.periodId == activePeriod.id }
+          if (activeCard != null) {
+            targetPeriod = activePeriod
+            existingReport = activeCard
+          } else {
+            // Check if student has active assignment in active period
+            val activeAssignment = studentAssignmentRepository.getAssignment(activePeriod.id, studentId).getOrNull()
+            if (activeAssignment != null && activeAssignment.status == AssignmentDocStatus.ACTIVE.name) {
+              targetPeriod = activePeriod
+              existingReport = null
+            } else if (existingCards.isNotEmpty()) {
+              // Student not actively assigned in active period, but has existing report card(s)
+              val recentCard = existingCards.maxByOrNull { it.createdAt?.toDate()?.time ?: 0L } ?: existingCards.first()
+              targetPeriod = periodRepository.getPeriod(recentCard.periodId).getOrNull()
+              existingReport = recentCard
+            } else {
+              targetPeriod = activePeriod
+              existingReport = null
+            }
+          }
+        } else {
+          // No active period currently exists
+          if (existingCards.isNotEmpty()) {
+            val recentCard = existingCards.maxByOrNull { it.createdAt?.toDate()?.time ?: 0L } ?: existingCards.first()
+            targetPeriod = periodRepository.getPeriod(recentCard.periodId).getOrNull()
+            existingReport = recentCard
+          } else {
+            // Check student assignments context across periods
+            val studentAssignments = studentAssignmentRepository.getAssignmentsForStudent(studentId).getOrDefault(emptyList())
+            val recentAssignment = studentAssignments.firstOrNull()
+            if (recentAssignment != null) {
+              targetPeriod = periodRepository.getPeriod(recentAssignment.periodId).getOrNull()
+            }
+          }
+        }
+      }
+
+      if (targetPeriod == null) {
         _uiState.value = _uiState.value.copy(
           isLoading = false,
           student = student,
           studentName = student.name,
           className = student.className,
-          errorMessage = "Tidak ada periode aktif yang ditemukan."
+          errorMessage = "Periode akademik tidak ditemukan."
         )
         return@launch
       }
 
-      val isClosed = activePeriod.status == PeriodDocStatus.CLOSED.name
+      val isClosed = targetPeriod.status == PeriodDocStatus.CLOSED.name
 
-      // 3. Fetch canonical assignment for activePeriod + studentId
-      val assignment = studentAssignmentRepository.getAssignment(activePeriod.id, studentId).getOrNull()
+      // Requirement: Do not create a new report card in a CLOSED period.
+      if (isClosed && existingReport == null) {
+        _uiState.value = _uiState.value.copy(
+          isLoading = false,
+          student = student,
+          studentName = student.name,
+          className = student.className,
+          period = targetPeriod,
+          periodId = targetPeriod.id,
+          periodName = targetPeriod.name,
+          isPeriodClosed = true,
+          errorMessage = "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk santri ini."
+        )
+        return@launch
+      }
+
+      // 3. Fetch canonical assignment for targetPeriod + studentId
+      val assignment = studentAssignmentRepository.getAssignment(targetPeriod.id, studentId).getOrNull()
       val isAssigned = assignment != null && assignment.status == AssignmentDocStatus.ACTIVE.name
-      val isAuthorized = isAssigned && assignment!!.primaryTeacherId == currentUserId
+      // In a CLOSED period, existing report cards remain viewable by teachers (isLocked is true via isPeriodClosed)
+      val isAuthorized = if (isClosed) {
+        true
+      } else {
+        isAssigned && assignment!!.primaryTeacherId == currentUserId
+      }
 
-      var groupName = "-"
-      var teacherName = "-"
-      var groupId = ""
-      var primaryTeacherId = ""
+      var groupName = existingReport?.groupNameSnapshot?.takeIf { it.isNotBlank() } ?: "-"
+      var teacherName = existingReport?.teacherNameSnapshot?.takeIf { it.isNotBlank() } ?: "-"
+      var groupId = existingReport?.groupId ?: ""
+      var primaryTeacherId = existingReport?.teacherId ?: ""
 
-      if (isAssigned && assignment != null) {
-        groupId = assignment.groupId
-        primaryTeacherId = assignment.primaryTeacherId
+      if (assignment != null) {
+        if (groupId.isBlank()) groupId = assignment.groupId
+        if (primaryTeacherId.isBlank()) primaryTeacherId = assignment.primaryTeacherId
 
-        val group = groupRepository.getGroup(assignment.groupId).getOrNull()
-        if (group != null) {
-          groupName = group.name
+        if (groupName == "-") {
+          val group = groupRepository.getGroup(assignment.groupId).getOrNull()
+          if (group != null) {
+            groupName = group.name
+          }
         }
 
-        val teacherProfile = userRepository.getUserProfile(assignment.primaryTeacherId).getOrNull()
-        if (teacherProfile != null) {
-          teacherName = teacherProfile.name
+        if (teacherName == "-") {
+          val teacherProfile = userRepository.getUserProfile(assignment.primaryTeacherId).getOrNull()
+          if (teacherProfile != null) {
+            teacherName = teacherProfile.name
+          }
         }
       }
 
-      // 4. Calculate attendance from setoranRecords
-      val setoranRecords = setoranRepository.getRecordsByStudent(activePeriod.id, studentId).getOrDefault(emptyList())
-      val hadirCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.HADIR.name, ignoreCase = true) }
-      val izinCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.IZIN.name, ignoreCase = true) }
-      val sakitCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.SAKIT.name, ignoreCase = true) }
-      val alphaCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.ALPHA.name, ignoreCase = true) }
-      val totalCount = hadirCount + izinCount + sakitCount + alphaCount
-      val calculatedAttendance = ReportCardAttendance(
-        total = totalCount,
-        hadir = hadirCount,
-        izin = izinCount,
-        sakit = sakitCount,
-        alpha = alphaCount
-      )
-
-      // 5. Fetch existing Report Card from Firestore
-      val existingReport = reportCardRepository.getReportCard(activePeriod.id, studentId).getOrNull()
-
-      val finalMakhraj = existingReport?.makhraj?.takeIf { it in VALID_GRADES } ?: "B"
-      val finalPanjangPendek = existingReport?.panjangPendek?.takeIf { it in VALID_GRADES } ?: "B"
-      val finalKelancaranBaca = existingReport?.kelancaranBaca?.takeIf { it in VALID_GRADES } ?: "B"
-      val finalKefasihan = existingReport?.kefasihan?.takeIf { it in VALID_GRADES } ?: "B"
-      val finalCatatan = existingReport?.catatanGuru ?: ""
-      val finalStatus = existingReport?.status ?: ReportCardDocStatus.DRAFT.name
-
-      // If existing report is finalized, use the stored attendance snapshot; otherwise use current calculated attendance
-      val displayAttendance = if (finalStatus == ReportCardDocStatus.FINAL.name && existingReport != null) {
+      // 4. Calculate attendance from setoranRecords or use snapshot
+      val displayAttendance = if (existingReport != null && (isClosed || existingReport.status == ReportCardDocStatus.FINAL.name)) {
         val totalStored = existingReport.attendanceHadir + existingReport.attendanceIzin +
           existingReport.attendanceSakit + existingReport.attendanceAlpha
         ReportCardAttendance(
@@ -188,19 +238,38 @@ class TeacherReportCardViewModel(
           alpha = existingReport.attendanceAlpha
         )
       } else {
-        calculatedAttendance
+        val setoranRecords = setoranRepository.getRecordsByStudent(targetPeriod.id, studentId).getOrDefault(emptyList())
+        val hadirCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.HADIR.name, ignoreCase = true) }
+        val izinCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.IZIN.name, ignoreCase = true) }
+        val sakitCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.SAKIT.name, ignoreCase = true) }
+        val alphaCount = setoranRecords.count { it.attendance.equals(SetoranAttendanceStatus.ALPHA.name, ignoreCase = true) }
+        val totalCount = hadirCount + izinCount + sakitCount + alphaCount
+        ReportCardAttendance(
+          total = totalCount,
+          hadir = hadirCount,
+          izin = izinCount,
+          sakit = sakitCount,
+          alpha = alphaCount
+        )
       }
+
+      val finalMakhraj = existingReport?.makhraj?.takeIf { it in VALID_GRADES } ?: "B"
+      val finalPanjangPendek = existingReport?.panjangPendek?.takeIf { it in VALID_GRADES } ?: "B"
+      val finalKelancaranBaca = existingReport?.kelancaranBaca?.takeIf { it in VALID_GRADES } ?: "B"
+      val finalKefasihan = existingReport?.kefasihan?.takeIf { it in VALID_GRADES } ?: "B"
+      val finalCatatan = existingReport?.catatanGuru ?: ""
+      val finalStatus = existingReport?.status ?: ReportCardDocStatus.DRAFT.name
 
       _uiState.value = _uiState.value.copy(
         isLoading = false,
         student = student,
-        period = activePeriod,
-        studentName = student.name,
-        className = student.className,
+        period = targetPeriod,
+        studentName = existingReport?.studentNameSnapshot?.takeIf { it.isNotBlank() } ?: student.name,
+        className = existingReport?.classNameSnapshot?.takeIf { it.isNotBlank() } ?: student.className,
         groupName = groupName,
         teacherName = teacherName,
-        periodName = activePeriod.name,
-        periodId = activePeriod.id,
+        periodName = targetPeriod.name,
+        periodId = targetPeriod.id,
         groupId = groupId,
         primaryTeacherId = primaryTeacherId,
         isPeriodClosed = isClosed,
@@ -250,7 +319,7 @@ class TeacherReportCardViewModel(
     val state = _uiState.value
     if (state.isLocked) {
       val reason = when {
-        state.isPeriodClosed -> "Periode telah ditutup."
+        state.isPeriodClosed -> "Periode telah ditutup. Rapor tidak dapat diubah."
         state.isFinal -> "Report Card telah difinalisasi."
         !state.isAuthorizedPrimaryTeacher -> "Anda bukan guru pembimbing aktif untuk santri ini."
         else -> "Report Card terkunci."
@@ -305,7 +374,7 @@ class TeacherReportCardViewModel(
     val state = _uiState.value
     if (state.isLocked) {
       val reason = when {
-        state.isPeriodClosed -> "Periode telah ditutup."
+        state.isPeriodClosed -> "Periode telah ditutup. Rapor tidak dapat difinalisasi."
         state.isFinal -> "Report Card telah difinalisasi."
         !state.isAuthorizedPrimaryTeacher -> "Anda bukan guru pembimbing aktif untuk santri ini."
         else -> "Report Card terkunci."

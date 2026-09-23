@@ -346,9 +346,10 @@ service cloud.firestore {
 
     // =========================================================================
     // 11. MATERIALS COLLECTION
+    // Admin has full CRUD access; teachers can only read PUBLISHED materials
     // =========================================================================
     match /materials/{materialId} {
-      allow read: if isActiveUser();
+      allow read: if isActiveAdmin() || (isActiveTeacher() && resource.data.status == 'PUBLISHED');
       allow create, update, delete: if isActiveAdmin();
     }
 

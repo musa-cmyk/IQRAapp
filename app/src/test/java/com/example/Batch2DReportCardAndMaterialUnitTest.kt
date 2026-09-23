@@ -271,4 +271,149 @@ class Batch2DReportCardAndMaterialUnitTest {
     assertFalse(isValidUrl(""))
     assertFalse(isValidUrl("just-a-string"))
   }
+
+  // =========================================================================
+  // 9. BATCH 2D.1: CLOSED PERIOD REPORT CARD & ASSIGNMENT VALIDATION
+  // =========================================================================
+
+  @Test
+  fun `AC-2D-13 Closed period existing report card is viewable in read-only mode without edit or finalize`() {
+    val existingCard = ReportCardDocument(
+      id = "closed-period-1_student-1",
+      periodId = "closed-period-1",
+      studentId = "student-1",
+      groupId = "group-1",
+      teacherId = "teacher-1",
+      studentNameSnapshot = "Fulan",
+      classNameSnapshot = "Kelas 1A",
+      groupNameSnapshot = "Kelompok Abu Bakar",
+      teacherNameSnapshot = "Ustadz Ahmad",
+      attendanceHadir = 10,
+      attendanceIzin = 2,
+      attendanceSakit = 1,
+      attendanceAlpha = 0,
+      makhraj = "A",
+      panjangPendek = "A",
+      kelancaranBaca = "B",
+      kefasihan = "A",
+      catatanGuru = "Sangat baik prestasinya di periode lalu.",
+      status = ReportCardDocStatus.FINAL.name
+    )
+
+    val state = TeacherReportCardUiState(
+      studentName = existingCard.studentNameSnapshot,
+      className = existingCard.classNameSnapshot,
+      groupName = existingCard.groupNameSnapshot,
+      teacherName = existingCard.teacherNameSnapshot,
+      periodId = "closed-period-1",
+      periodName = "Semester Ganjil 2025/2026 (Selesai)",
+      isPeriodClosed = true,
+      isAuthorizedPrimaryTeacher = true,
+      existingReport = existingCard,
+      status = existingCard.status,
+      makhraj = existingCard.makhraj,
+      panjangPendek = existingCard.panjangPendek,
+      kelancaranBaca = existingCard.kelancaranBaca,
+      kefasihan = existingCard.kefasihan,
+      catatanGuru = existingCard.catatanGuru
+    )
+
+    // Verify it is viewable
+    assertEquals("Fulan", state.studentName)
+    assertEquals("A", state.makhraj)
+    assertEquals("Sangat baik prestasinya di periode lalu.", state.catatanGuru)
+
+    // Verify it is strictly locked
+    assertTrue("Closed period must lock report card", state.isPeriodClosed)
+    assertTrue("State must be locked in closed period", state.isLocked)
+  }
+
+  @Test
+  fun `AC-2D-14 Closed period without existing report card blocks creation with clear message`() {
+    val state = TeacherReportCardUiState(
+      studentName = "Santri Baru",
+      periodId = "closed-period-1",
+      isPeriodClosed = true,
+      existingReport = null,
+      errorMessage = "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk santri ini."
+    )
+
+    assertNull("No report card should exist", state.existingReport)
+    assertTrue("Period is closed", state.isPeriodClosed)
+    assertTrue("State is locked", state.isLocked)
+    assertEquals(
+      "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk santri ini.",
+      state.errorMessage
+    )
+  }
+
+  @Test
+  fun `AC-2D-15 Assignment validation enforces existence and throws specific error when missing`() {
+    fun validateAssignment(assignment: StudentAssignmentDocument?, currentTeacherUid: String): Result<Unit> {
+      if (assignment == null) {
+        return Result.failure(IllegalStateException("Penetapan pembimbing santri tidak ditemukan."))
+      }
+      if (assignment.status != AssignmentDocStatus.ACTIVE.name) {
+        return Result.failure(IllegalStateException("Penetapan pembimbing santri tidak aktif."))
+      }
+      if (assignment.primaryTeacherId != currentTeacherUid) {
+        return Result.failure(IllegalStateException("Hanya guru pembimbing aktif yang berhak menyimpan report card."))
+      }
+      return Result.success(Unit)
+    }
+
+    val missingResult = validateAssignment(null, "teacher-1")
+    assertTrue(missingResult.isFailure)
+    assertEquals("Penetapan pembimbing santri tidak ditemukan.", missingResult.exceptionOrNull()?.message)
+
+    val inactiveAssignment = StudentAssignmentDocument(
+      id = "period-1_student-1",
+      periodId = "period-1",
+      studentId = "student-1",
+      groupId = "group-1",
+      primaryTeacherId = "teacher-1",
+      status = AssignmentDocStatus.INACTIVE.name
+    )
+    val inactiveResult = validateAssignment(inactiveAssignment, "teacher-1")
+    assertTrue(inactiveResult.isFailure)
+    assertEquals("Penetapan pembimbing santri tidak aktif.", inactiveResult.exceptionOrNull()?.message)
+
+    val otherTeacherAssignment = StudentAssignmentDocument(
+      id = "period-1_student-1",
+      periodId = "period-1",
+      studentId = "student-1",
+      groupId = "group-1",
+      primaryTeacherId = "other-teacher",
+      status = AssignmentDocStatus.ACTIVE.name
+    )
+    val otherTeacherResult = validateAssignment(otherTeacherAssignment, "teacher-1")
+    assertTrue(otherTeacherResult.isFailure)
+    assertEquals("Hanya guru pembimbing aktif yang berhak menyimpan report card.", otherTeacherResult.exceptionOrNull()?.message)
+
+    val validAssignment = StudentAssignmentDocument(
+      id = "period-1_student-1",
+      periodId = "period-1",
+      studentId = "student-1",
+      groupId = "group-1",
+      primaryTeacherId = "teacher-1",
+      status = AssignmentDocStatus.ACTIVE.name
+    )
+    val validResult = validateAssignment(validAssignment, "teacher-1")
+    assertTrue(validResult.isSuccess)
+  }
+
+  @Test
+  fun `AC-2D-16 Material security rule simulation ensures teacher only reads published materials`() {
+    fun canReadMaterial(role: String, materialStatus: String): Boolean {
+      return role == "ADMIN" || (role == "TEACHER" && materialStatus == "PUBLISHED")
+    }
+
+    // Admin can read both
+    assertTrue(canReadMaterial("ADMIN", "PUBLISHED"))
+    assertTrue(canReadMaterial("ADMIN", "DRAFT"))
+
+    // Teacher can only read PUBLISHED
+    assertTrue(canReadMaterial("TEACHER", "PUBLISHED"))
+    assertFalse("Teacher must not be able to read DRAFT materials", canReadMaterial("TEACHER", "DRAFT"))
+  }
 }

@@ -26,7 +26,10 @@ fun TeacherReportCardScreen(
   studentId: String,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
-  viewModel: TeacherReportCardViewModel = remember(studentId) { TeacherReportCardViewModel(studentId) }
+  periodId: String? = null,
+  viewModel: TeacherReportCardViewModel = remember(studentId, periodId) {
+    TeacherReportCardViewModel(studentId = studentId, periodId = periodId)
+  }
 ) {
   val uiState by viewModel.uiState.collectAsState()
 

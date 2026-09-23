@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import com.example.data.firestore.FirestoreCollections
+import com.example.model.firestore.AssignmentDocStatus
 import com.example.model.firestore.PeriodDocStatus
 import com.example.model.firestore.ReportCardDocStatus
 import com.example.model.firestore.ReportCardDocument
@@ -23,6 +24,16 @@ class ReportCardRepository(
     val docId = ReportCardDocument.buildId(periodId, studentId)
     val snapshot = collection.document(docId).get().await()
     if (snapshot.exists()) snapshot.toObject(ReportCardDocument::class.java)?.copy(id = snapshot.id) else null
+  }
+
+  suspend fun getReportCardsForStudent(studentId: String): Result<List<ReportCardDocument>> = runCatching {
+    val snapshot = collection
+      .whereEqualTo("studentId", studentId)
+      .get()
+      .await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(ReportCardDocument::class.java)?.copy(id = doc.id)
+    }
   }
 
   fun observeReportCard(periodId: String, studentId: String): Flow<ReportCardDocument?> = callbackFlow {
@@ -100,14 +111,19 @@ class ReportCardRepository(
       throw IllegalStateException("Report card telah difinalisasi dan tidak dapat diubah.")
     }
 
-    // 3. Authoritative check: current canonical assignment must belong to authoritative teacher
+    // 3. Authoritative check: canonical assignment must exist and belong to authoritative teacher
     val assignmentDoc = firestore.collection(FirestoreCollections.STUDENT_ASSIGNMENTS)
       .document("${reportCard.periodId}_${reportCard.studentId}").get().await()
-    if (assignmentDoc.exists()) {
-      val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
-      if (primaryTeacher != authoritativeTeacher) {
-        throw IllegalStateException("Hanya guru pembimbing aktif yang berhak menyimpan report card.")
-      }
+    if (!assignmentDoc.exists()) {
+      throw IllegalStateException("Penetapan pembimbing santri tidak ditemukan.")
+    }
+    val assignmentStatus = assignmentDoc.getString("status")
+    if (assignmentStatus != AssignmentDocStatus.ACTIVE.name) {
+      throw IllegalStateException("Penetapan pembimbing santri tidak aktif.")
+    }
+    val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
+    if (primaryTeacher != authoritativeTeacher) {
+      throw IllegalStateException("Hanya guru pembimbing aktif yang berhak menyimpan report card.")
     }
 
     val isFinal = reportCard.status == ReportCardDocStatus.FINAL.name
@@ -152,11 +168,16 @@ class ReportCardRepository(
     // Check assignment
     val assignmentDoc = firestore.collection(FirestoreCollections.STUDENT_ASSIGNMENTS)
       .document("${periodId}_${studentId}").get().await()
-    if (assignmentDoc.exists()) {
-      val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
-      if (primaryTeacher != authoritativeTeacher) {
-        throw IllegalStateException("Hanya guru pembimbing aktif yang berhak memfinalisasi report card.")
-      }
+    if (!assignmentDoc.exists()) {
+      throw IllegalStateException("Penetapan pembimbing santri tidak ditemukan.")
+    }
+    val assignmentStatus = assignmentDoc.getString("status")
+    if (assignmentStatus != AssignmentDocStatus.ACTIVE.name) {
+      throw IllegalStateException("Penetapan pembimbing santri tidak aktif.")
+    }
+    val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
+    if (primaryTeacher != authoritativeTeacher) {
+      throw IllegalStateException("Hanya guru pembimbing aktif yang berhak memfinalisasi report card.")
     }
 
     // Check existing

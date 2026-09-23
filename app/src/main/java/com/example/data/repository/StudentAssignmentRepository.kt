@@ -31,6 +31,16 @@ class StudentAssignmentRepository(
     if (snapshot.exists()) snapshot.toObject(StudentAssignmentDocument::class.java)?.copy(id = snapshot.id) else null
   }
 
+  suspend fun getAssignmentsForStudent(studentId: String): Result<List<StudentAssignmentDocument>> = runCatching {
+    val snapshot = assignmentsCollection
+      .whereEqualTo("studentId", studentId)
+      .get()
+      .await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(StudentAssignmentDocument::class.java)?.copy(id = doc.id)
+    }
+  }
+
   fun observeAssignment(periodId: String, studentId: String): Flow<StudentAssignmentDocument?> = callbackFlow {
     val docId = StudentAssignmentDocument.buildId(periodId, studentId)
     val registration = assignmentsCollection.document(docId).addSnapshotListener { snapshot, error ->
