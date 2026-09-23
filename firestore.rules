@@ -329,6 +329,7 @@ service cloud.firestore {
 
       allow update: if isActiveAdmin() || (
         isActiveTeacher() &&
+        resource.data.status == 'DRAFT' &&
         exists(/databases/$(database)/documents/studentAssignments/$(resource.data.periodId + '_' + resource.data.studentId)) &&
         getAssignment(resource.data.periodId, resource.data.studentId).status == 'ACTIVE' &&
         getAssignment(resource.data.periodId, resource.data.studentId).primaryTeacherId == request.auth.uid &&

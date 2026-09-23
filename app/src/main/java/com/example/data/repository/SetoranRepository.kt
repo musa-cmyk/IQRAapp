@@ -60,6 +60,18 @@ class SetoranRepository(
     awaitClose { registration.remove() }
   }
 
+  suspend fun getRecordsByStudent(periodId: String, studentId: String): Result<List<SetoranDocument>> = runCatching {
+    val snapshot = collection
+      .whereEqualTo("periodId", periodId)
+      .whereEqualTo("studentId", studentId)
+      .orderBy("recordedAt", Query.Direction.DESCENDING)
+      .get()
+      .await()
+    snapshot.documents.mapNotNull { doc ->
+      doc.toObject(SetoranDocument::class.java)?.copy(id = doc.id)
+    }
+  }
+
   /**
    * Observes setoran records where the given teacher was the ACTUAL teacher who evaluated the setoran.
    */

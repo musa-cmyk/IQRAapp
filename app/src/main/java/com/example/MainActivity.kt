@@ -58,7 +58,7 @@ enum class TeacherTab {
 }
 
 enum class AdminTab {
-  DASHBOARD, GURU, SISWA, PERIODE, LAPORAN, LOG
+  DASHBOARD, GURU, SISWA, PERIODE, MATERI, LAPORAN, LOG
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -393,6 +393,7 @@ fun IqraAppRoot() {
                         AdminTab.GURU -> "Guru (${DataProvider.teachers.count { it.status == com.example.model.TeacherStatus.PENDING }})"
                         AdminTab.SISWA -> "Siswa"
                         AdminTab.PERIODE -> "Periode"
+                        AdminTab.MATERI -> "Materi"
                         AdminTab.LAPORAN -> "Laporan"
                         AdminTab.LOG -> "Audit Log"
                       },
@@ -536,6 +537,7 @@ fun IqraAppRoot() {
             AdminTab.GURU -> AdminTeacherManagementScreen()
             AdminTab.SISWA -> AdminStudentManagementScreen()
             AdminTab.PERIODE -> AdminPeriodManagementScreen()
+            AdminTab.MATERI -> AdminMaterialManagementScreen()
             AdminTab.LAPORAN -> AdminReportScreen(
               onNavigateToPdfPreview = { showPdfPreview = true }
             )

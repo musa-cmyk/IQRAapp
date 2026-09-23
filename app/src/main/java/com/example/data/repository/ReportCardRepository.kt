@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import com.example.data.firestore.FirestoreCollections
+import com.example.model.firestore.PeriodDocStatus
 import com.example.model.firestore.ReportCardDocStatus
 import com.example.model.firestore.ReportCardDocument
 import com.example.util.await
@@ -78,13 +79,38 @@ class ReportCardRepository(
    * Business & Security Rules:
    * 1. Canonical ID: "{periodId}_{studentId}".
    * 2. Authoritative teacher is the currently active primary teacher assigned to the student.
-   * 3. Hard-delete is strictly prohibited.
+   * 3. Closed period blocks report card changes.
+   * 4. FINAL report card is immutable for teacher.
+   * 5. Hard-delete is strictly prohibited.
    */
   suspend fun saveReportCard(reportCard: ReportCardDocument): Result<Unit> = runCatching {
     val docId = ReportCardDocument.buildId(reportCard.periodId, reportCard.studentId)
-    val authoritativeTeacher = auth?.currentUser?.uid ?: reportCard.teacherId.takeIf { it.isNotBlank() }
+    val authoritativeTeacher = auth?.currentUser?.uid
       ?: throw IllegalStateException("Guru belum diautentikasi.")
 
+    // 1. Authoritative check: period must not be CLOSED
+    val periodDoc = firestore.collection(FirestoreCollections.PERIODS).document(reportCard.periodId).get().await()
+    if (periodDoc.exists() && periodDoc.getString("status") == PeriodDocStatus.CLOSED.name) {
+      throw IllegalStateException("Periode telah ditutup. Report card tidak dapat diubah.")
+    }
+
+    // 2. Authoritative check: existing report card must not be FINAL
+    val existingDoc = collection.document(docId).get().await()
+    if (existingDoc.exists() && existingDoc.getString("status") == ReportCardDocStatus.FINAL.name) {
+      throw IllegalStateException("Report card telah difinalisasi dan tidak dapat diubah.")
+    }
+
+    // 3. Authoritative check: current canonical assignment must belong to authoritative teacher
+    val assignmentDoc = firestore.collection(FirestoreCollections.STUDENT_ASSIGNMENTS)
+      .document("${reportCard.periodId}_${reportCard.studentId}").get().await()
+    if (assignmentDoc.exists()) {
+      val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
+      if (primaryTeacher != authoritativeTeacher) {
+        throw IllegalStateException("Hanya guru pembimbing aktif yang berhak menyimpan report card.")
+      }
+    }
+
+    val isFinal = reportCard.status == ReportCardDocStatus.FINAL.name
     val data = hashMapOf<String, Any?>(
       "id" to docId,
       "periodId" to reportCard.periodId,
@@ -105,14 +131,40 @@ class ReportCardRepository(
       "kefasihan" to reportCard.kefasihan,
       "catatanGuru" to reportCard.catatanGuru,
       "status" to reportCard.status,
-      "createdAt" to (reportCard.createdAt ?: FieldValue.serverTimestamp()),
-      "updatedAt" to FieldValue.serverTimestamp()
+      "createdAt" to (if (existingDoc.exists()) existingDoc.get("createdAt") else FieldValue.serverTimestamp()),
+      "updatedAt" to FieldValue.serverTimestamp(),
+      "finalizedAt" to (if (isFinal) FieldValue.serverTimestamp() else null)
     )
     collection.document(docId).set(data, SetOptions.merge()).await()
   }
 
   suspend fun finalizeReportCard(periodId: String, studentId: String): Result<Unit> = runCatching {
+    val authoritativeTeacher = auth?.currentUser?.uid
+      ?: throw IllegalStateException("Guru belum diautentikasi.")
     val docId = ReportCardDocument.buildId(periodId, studentId)
+
+    // Check period status
+    val periodDoc = firestore.collection(FirestoreCollections.PERIODS).document(periodId).get().await()
+    if (periodDoc.exists() && periodDoc.getString("status") == PeriodDocStatus.CLOSED.name) {
+      throw IllegalStateException("Periode telah ditutup. Report card tidak dapat difinalisasi.")
+    }
+
+    // Check assignment
+    val assignmentDoc = firestore.collection(FirestoreCollections.STUDENT_ASSIGNMENTS)
+      .document("${periodId}_${studentId}").get().await()
+    if (assignmentDoc.exists()) {
+      val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
+      if (primaryTeacher != authoritativeTeacher) {
+        throw IllegalStateException("Hanya guru pembimbing aktif yang berhak memfinalisasi report card.")
+      }
+    }
+
+    // Check existing
+    val existingDoc = collection.document(docId).get().await()
+    if (existingDoc.exists() && existingDoc.getString("status") == ReportCardDocStatus.FINAL.name) {
+      throw IllegalStateException("Report card sudah dalam status FINAL.")
+    }
+
     val updates = hashMapOf<String, Any?>(
       "status" to ReportCardDocStatus.FINAL.name,
       "finalizedAt" to FieldValue.serverTimestamp(),
