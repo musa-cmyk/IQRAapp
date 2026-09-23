@@ -7,13 +7,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,74 +25,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.DataProvider
-import com.example.model.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.AttendanceStatus
+import com.example.model.ResultStatus
+import com.example.model.firestore.PeriodDocStatus
+import com.example.model.firestore.SetoranAttendanceStatus
+import com.example.model.firestore.SetoranLearningType
+import com.example.model.firestore.SetoranResult
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import com.example.util.DateUtils
+import com.google.firebase.Timestamp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetoranScreen(
   onNavigateToStudentDetail: (String) -> Unit,
   onNavigateToHome: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  viewModel: SetoranViewModel = viewModel()
 ) {
-  val groups = DataProvider.groups
-  var selectedGroupId by remember { mutableStateOf(groups.firstOrNull()?.id ?: "G1") }
-  val activeGroup = groups.find { it.id == selectedGroupId } ?: groups.first()
+  val activePeriod by viewModel.activePeriod.collectAsState()
+  val accessibleGroups by viewModel.accessibleGroups.collectAsState()
+  val selectedGroup by viewModel.selectedGroup.collectAsState()
+  val groupStudents by viewModel.groupStudents.collectAsState()
+  val selectedStudent by viewModel.selectedStudent.collectAsState()
+  val studentRecords by viewModel.studentRecords.collectAsState()
+  val previousProgress by viewModel.previousProgress.collectAsState()
+  val formState by viewModel.formState.collectAsState()
+  val isSubmitting by viewModel.isSubmitting.collectAsState()
+  val errorMessage by viewModel.errorMessage.collectAsState()
+  val successMessage by viewModel.successMessage.collectAsState()
 
-  // Students in active group
-  val groupStudents = DataProvider.students.filter { it.groupId == activeGroup.id }
-  var selectedStudentId by remember { mutableStateOf<String?>(groupStudents.firstOrNull()?.id) }
-  val selectedStudent = groupStudents.find { it.id == selectedStudentId }
-
-  // Attendance state
-  var attendance by remember { mutableStateOf(AttendanceStatus.HADIR) }
-
-  // Learning Type state
-  var learningType by remember { mutableStateOf(LearningType.IQRA) }
-
-  // IQRA fields
-  var iqraTahap by remember { mutableStateOf("IQRA 3") }
-  var iqraHalaman by remember { mutableStateOf("18") }
-
-  // Qur'an fields
-  var quranSurah by remember { mutableStateOf("Al-Baqarah") }
-  var quranJuz by remember { mutableStateOf("1") }
-  var quranAyatMulai by remember { mutableStateOf("1") }
-  var quranAyatAkhir by remember { mutableStateOf("15") }
-  var quranHalaman by remember { mutableStateOf("2") }
-
-  // Result & Notes
-  var hasil by remember { mutableStateOf(ResultStatus.LANJUT) }
-  var notes by remember { mutableStateOf("") }
-
-  // Form Validation & Success State
-  var validationError by remember { mutableStateOf<String?>(null) }
-  var successMessage by remember { mutableStateOf<String?>(null) }
-  var savedRecordId by remember { mutableStateOf<String?>(null) }
-
-  // Auto-sync form when student changes
-  LaunchedEffect(selectedStudentId) {
-    selectedStudent?.let { st ->
-      if (st.currentStage.startsWith("IQRA")) {
-        learningType = LearningType.IQRA
-        iqraTahap = st.currentStage
-        val pageNum = st.lastProgress.filter { it.isDigit() }
-        val nextNum = (pageNum.toIntOrNull() ?: 1) + if (st.lastStatus == ResultStatus.LANJUT) 1 else 0
-        iqraHalaman = nextNum.toString()
-      } else {
-        learningType = LearningType.QURAN
-      }
-      attendance = AttendanceStatus.HADIR
-      hasil = ResultStatus.LANJUT
-      notes = ""
-      validationError = null
-      successMessage = null
-    }
-  }
-
-  val isPeriodClosed = DataProvider.currentPeriod.status == PeriodStatus.CLOSED
+  val isPeriodClosed = activePeriod == null || activePeriod?.status != PeriodDocStatus.ACTIVE.name
 
   Box(
     modifier = modifier
@@ -106,8 +71,38 @@ fun SetoranScreen(
       contentPadding = PaddingValues(16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-      // Period CLOSED Read-Only Banner (BR-PERIOD-004)
-      if (isPeriodClosed) {
+      // 1. Period Status Banner
+      if (activePeriod == null) {
+        item {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+            border = BorderStroke(1.dp, Color(0xFFFCA5A5))
+          ) {
+            Row(
+              modifier = Modifier.padding(14.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              Icon(Icons.Default.Info, contentDescription = null, tint = StatusAlpha)
+              Column {
+                Text(
+                  text = "Belum Ada Periode Aktif",
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = StatusAlpha
+                )
+                Text(
+                  text = "Saat ini tidak ada periode KBM yang berstatus aktif. Hubungi administrator.",
+                  fontSize = 12.sp,
+                  color = Color(0xFF7F1D1D)
+                )
+              }
+            }
+          }
+        }
+      } else if (isPeriodClosed) {
         item {
           Card(
             modifier = Modifier.fillMaxWidth(),
@@ -129,7 +124,7 @@ fun SetoranScreen(
                   color = StatusAlpha
                 )
                 Text(
-                  text = "Periode ${DataProvider.currentPeriod.name} berstatus DITUTUP. Penambahan atau pengubahan data setoran dikunci.",
+                  text = "Periode ${activePeriod?.name} berstatus DITUTUP. Penambahan atau pengubahan data setoran dikunci (BR-PERIOD-004).",
                   fontSize = 12.sp,
                   color = Color(0xFF7F1D1D)
                 )
@@ -139,7 +134,7 @@ fun SetoranScreen(
         }
       }
 
-      // 1. Context Header (#14)
+      // 2. Context Header: Period, Active/Substitute Group, Timestamp
       item {
         Card(
           modifier = Modifier.fillMaxWidth(),
@@ -149,7 +144,7 @@ fun SetoranScreen(
         ) {
           Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -168,7 +163,7 @@ fun SetoranScreen(
                 shape = RoundedCornerShape(6.dp)
               ) {
                 Text(
-                  text = "20 Sep 2026 • 09:42",
+                  text = DateUtils.formatDateTime(Timestamp.now()),
                   fontSize = 11.sp,
                   color = TextSecondary,
                   fontWeight = FontWeight.Medium,
@@ -177,126 +172,182 @@ fun SetoranScreen(
               }
             }
 
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
+            if (selectedGroup != null) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Column {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                  ) {
+                    Text(
+                      text = selectedGroup!!.group.name,
+                      fontSize = 18.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = TextPrimary
+                    )
+                    if (selectedGroup!!.isSubstitute) {
+                      Surface(
+                        color = Color(0xFFFEF3C7),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                      ) {
+                        Text(
+                          text = "Guru Pengganti",
+                          fontSize = 10.sp,
+                          fontWeight = FontWeight.Bold,
+                          color = Color(0xFFB45309),
+                          modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                      }
+                    }
+                  }
+                  Text(
+                    text = "${activePeriod?.name ?: "-"} • Kelompok Bimbingan",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                  )
+                }
+              }
+            }
+
+            // Accessible Group Selector Chips
+            if (accessibleGroups.isNotEmpty()) {
+              LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 4.dp)
+              ) {
+                items(accessibleGroups) { grpItem ->
+                  val isSel = grpItem.group.id == selectedGroup?.group?.id
+                  Surface(
+                    onClick = { viewModel.selectGroup(grpItem) },
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isSel) IslamicGreenPrimary else Color(0xFFF1F5F9),
+                    border = BorderStroke(1.dp, if (isSel) IslamicGreenPrimary else BorderSubtle),
+                    modifier = Modifier.testTag("select_grp_${grpItem.group.name.replace(" ", "_")}")
+                  ) {
+                    Row(
+                      modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                      Text(
+                        text = grpItem.group.name,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSel) Color.White else TextPrimary
+                      )
+                      if (grpItem.isSubstitute) {
+                        Text(
+                          text = "(Pengganti)",
+                          fontSize = 10.sp,
+                          color = if (isSel) Color.White.copy(alpha = 0.9f) else Color(0xFFB45309)
+                        )
+                      }
+                    }
+                  }
+                }
+              }
+            } else if (activePeriod != null) {
+              Text(
+                text = "Anda tidak memiliki kelompok aktif atau penugasan pengganti pada periode ini.",
+                fontSize = 12.sp,
+                color = TextMuted,
+                modifier = Modifier.padding(top = 4.dp)
+              )
+            }
+          }
+        }
+      }
+
+      // 3. Select Student
+      if (selectedGroup != null) {
+        item {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            border = BorderStroke(1.dp, BorderSubtle)
+          ) {
+            Column(
+              modifier = Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-              Column {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
                 Text(
-                  text = activeGroup.name,
-                  fontSize = 18.sp,
+                  text = "Pilih Santri",
+                  fontSize = 14.sp,
                   fontWeight = FontWeight.Bold,
                   color = TextPrimary
                 )
                 Text(
-                  text = "${DataProvider.currentPeriod.name} • ${DataProvider.loggedInTeacher.name}",
+                  text = "${groupStudents.size} santri di kelompok",
                   fontSize = 12.sp,
-                  color = TextSecondary
+                  color = IslamicGreenPrimary,
+                  fontWeight = FontWeight.SemiBold
                 )
               }
 
-              // Group Selector Dropdown / Pills
-              Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                groups.forEach { grp ->
-                  val isSel = grp.id == selectedGroupId
-                  Surface(
-                    onClick = { selectedGroupId = grp.id },
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isSel) IslamicGreenPrimary else Color(0xFFF1F5F9),
-                    modifier = Modifier.testTag("select_grp_${grp.name.replace(" ", "_")}")
-                  ) {
-                    Text(
-                      text = grp.name,
-                      fontSize = 12.sp,
-                      fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                      color = if (isSel) Color.White else TextPrimary,
-                      modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-
-      // 2. Select Student (#15)
-      item {
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(14.dp),
-          colors = CardDefaults.cardColors(containerColor = AppSurface),
-          border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-          Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(
-                text = "Pilih Santri",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-              )
-              Text(
-                text = "${groupStudents.count { it.isRecordedToday }} / ${groupStudents.size} tercatat",
-                fontSize = 12.sp,
-                color = IslamicGreenPrimary,
-                fontWeight = FontWeight.SemiBold
-              )
-            }
-
-            // Quick horizontal student selector scroll
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              groupStudents.take(4).forEach { st ->
-                val isSel = st.id == selectedStudentId
-                Surface(
-                  onClick = { selectedStudentId = st.id },
-                  shape = RoundedCornerShape(10.dp),
-                  color = if (isSel) EmeraldLight else Color(0xFFF8FAFC),
-                  border = BorderStroke(1.dp, if (isSel) IslamicGreenPrimary else BorderSubtle),
-                  modifier = Modifier
-                    .weight(1f)
-                    .testTag("student_chip_${st.id}")
+              if (groupStudents.isNotEmpty()) {
+                LazyRow(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                  Column(
-                    modifier = Modifier.padding(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                  ) {
-                    StudentAvatar(name = st.name, size = 32.dp)
-                    Text(
-                      text = st.name.split(" ").first(),
-                      fontSize = 12.sp,
-                      fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                      color = TextPrimary,
-                      maxLines = 1
-                    )
-                    Text(
-                      text = if (st.isRecordedToday) "Tercatat" else "Belum",
-                      fontSize = 10.sp,
-                      color = if (st.isRecordedToday) StatusLanjut else StatusUlang,
-                      fontWeight = FontWeight.SemiBold
-                    )
+                  items(groupStudents) { stItem ->
+                    val isSel = stItem.student.id == selectedStudent?.student?.id
+                    Surface(
+                      onClick = { viewModel.selectStudent(stItem) },
+                      shape = RoundedCornerShape(10.dp),
+                      color = if (isSel) EmeraldLight else Color(0xFFF8FAFC),
+                      border = BorderStroke(1.dp, if (isSel) IslamicGreenPrimary else BorderSubtle),
+                      modifier = Modifier
+                        .widthIn(min = 90.dp)
+                        .testTag("student_chip_${stItem.student.id}")
+                    ) {
+                      Column(
+                        modifier = Modifier.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                      ) {
+                        StudentAvatar(name = stItem.student.name, size = 32.dp)
+                        Text(
+                          text = stItem.student.name.split(" ").first(),
+                          fontSize = 12.sp,
+                          fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                          color = TextPrimary,
+                          maxLines = 1
+                        )
+                        Text(
+                          text = "Kelas ${stItem.student.className}",
+                          fontSize = 10.sp,
+                          color = TextSecondary
+                        )
+                      }
+                    }
                   }
                 }
+              } else {
+                Text(
+                  text = "Belum ada santri yang ditugaskan ke kelompok ini.",
+                  fontSize = 12.sp,
+                  color = TextMuted
+                )
               }
             }
           }
         }
       }
 
-      // 3. Previous Progress Info Card (#16)
-      if (selectedStudent != null) {
+      // 4. Previous Progress Info Card (Derived from Firestore)
+      if (selectedStudent != null && previousProgress != null) {
+        val prog = previousProgress!!
         item {
           Card(
             modifier = Modifier.fillMaxWidth(),
@@ -332,63 +383,103 @@ fun SetoranScreen(
 
                 Column {
                   Text(
-                    text = "Progress Terakhir (Read-only)",
+                    text = "Progres Terakhir (Firestore)",
                     fontSize = 11.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.Medium
                   )
                   Text(
-                    text = selectedStudent.currentLevel,
-                    fontSize = 15.sp,
+                    text = prog.summaryText,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                   )
                   Text(
-                    text = "${selectedStudent.lastDate} • 10:13",
+                    text = "Santri: ${selectedStudent!!.student.name}",
                     fontSize = 11.sp,
                     color = TextMuted
                   )
                 }
               }
 
-              StatusBadge(
-                text = "Hasil: ${selectedStudent.lastStatus.label}",
-                statusType = selectedStudent.lastStatus.name
-              )
+              if (prog.result != null) {
+                StatusBadge(
+                  text = prog.result,
+                  statusType = prog.result
+                )
+              }
             }
           }
         }
       }
 
-      // 4. Attendance Segmented Control (#17)
-      item {
-        Card(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(14.dp),
-          colors = CardDefaults.cardColors(containerColor = AppSurface),
-          border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-          Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+      // 5. Attendance Segmented Control (HADIR, IZIN, SAKIT, ALPHA)
+      if (selectedStudent != null) {
+        item {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            border = BorderStroke(1.dp, BorderSubtle)
           ) {
-            Text(
-              text = "Status Kehadiran Hari Ini",
-              fontSize = 14.sp,
-              fontWeight = FontWeight.Bold,
-              color = TextPrimary
-            )
+            Column(
+              modifier = Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              Text(
+                text = "Status Kehadiran Hari Ini",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+              )
 
-            AttendanceSegmentedControl(
-              selected = attendance,
-              onSelected = { attendance = it }
-            )
+              // 4 segmented buttons: HADIR, IZIN, SAKIT, ALPHA
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
+                  .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+              ) {
+                SetoranAttendanceStatus.values().forEach { att ->
+                  val isSel = formState.attendance == att
+                  val selColor = when (att) {
+                    SetoranAttendanceStatus.HADIR -> StatusHadir
+                    SetoranAttendanceStatus.IZIN -> StatusIzin
+                    SetoranAttendanceStatus.SAKIT -> StatusSakit
+                    SetoranAttendanceStatus.ALPHA -> StatusAlpha
+                  }
+                  Box(
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(38.dp)
+                      .clip(RoundedCornerShape(8.dp))
+                      .background(if (isSel) selColor else Color.Transparent)
+                      .clickable { viewModel.updateAttendance(att) }
+                      .testTag("attendance_${att.name.lowercase()}"),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = when (att) {
+                        SetoranAttendanceStatus.HADIR -> "Hadir"
+                        SetoranAttendanceStatus.IZIN -> "Izin"
+                        SetoranAttendanceStatus.SAKIT -> "Sakit"
+                        SetoranAttendanceStatus.ALPHA -> "Alpha"
+                      },
+                      color = if (isSel) Color.White else TextSecondary,
+                      fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                      fontSize = 12.sp
+                    )
+                  }
+                }
+              }
+            }
           }
         }
       }
 
-      // 5. Learning Record Form (IQRA or Qur'an) - only when HADIR (#17, #18, #19)
-      if (attendance == AttendanceStatus.HADIR) {
+      // 6. Learning Record Form (IQRA or Qur'an) - only when HADIR
+      if (selectedStudent != null && formState.attendance == SetoranAttendanceStatus.HADIR) {
         item {
           Card(
             modifier = Modifier.fillMaxWidth(),
@@ -408,20 +499,20 @@ fun SetoranScreen(
                   .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
               ) {
-                LearningType.values().forEach { lt ->
-                  val isSel = learningType == lt
+                SetoranLearningType.values().forEach { lt ->
+                  val isSel = formState.learningType == lt
                   Box(
                     modifier = Modifier
                       .weight(1f)
                       .height(40.dp)
                       .clip(RoundedCornerShape(8.dp))
                       .background(if (isSel) IslamicGreenPrimary else Color.Transparent)
-                      .clickable { learningType = lt }
+                      .clickable { viewModel.updateLearningType(lt) }
                       .testTag("toggle_learning_${lt.name.lowercase()}"),
                     contentAlignment = Alignment.Center
                   ) {
                     Text(
-                      text = lt.label,
+                      text = if (lt == SetoranLearningType.IQRA) "IQRA" else "Al-Qur'an",
                       color = if (isSel) Color.White else TextSecondary,
                       fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                       fontSize = 13.sp
@@ -430,8 +521,8 @@ fun SetoranScreen(
                 }
               }
 
-              // IQRA Form (#18)
-              if (learningType == LearningType.IQRA) {
+              // IQRA Form: Levels 1-6 and Page 1-32
+              if (formState.learningType == SetoranLearningType.IQRA) {
                 Text(
                   text = "Tahap IQRA",
                   fontSize = 13.sp,
@@ -444,10 +535,10 @@ fun SetoranScreen(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                  listOf("IQRA 1", "IQRA 2", "IQRA 3", "IQRA 4", "IQRA 5", "IQRA 6").forEach { tahap ->
-                    val isSel = iqraTahap == tahap
+                  (1..6).forEach { lvl ->
+                    val isSel = formState.iqraLevel == lvl
                     Surface(
-                      onClick = { iqraTahap = tahap },
+                      onClick = { viewModel.updateIqra(lvl, formState.iqraPage) },
                       shape = RoundedCornerShape(8.dp),
                       color = if (isSel) IslamicGreenPrimary else Color(0xFFF8FAFC),
                       border = BorderStroke(1.dp, if (isSel) IslamicGreenPrimary else BorderSubtle),
@@ -457,7 +548,7 @@ fun SetoranScreen(
                     ) {
                       Box(contentAlignment = Alignment.Center) {
                         Text(
-                          text = tahap.takeLast(1),
+                          text = lvl.toString(),
                           fontSize = 13.sp,
                           fontWeight = FontWeight.Bold,
                           color = if (isSel) Color.White else TextPrimary
@@ -469,8 +560,8 @@ fun SetoranScreen(
 
                 // Halaman numeric input
                 OutlinedTextField(
-                  value = iqraHalaman,
-                  onValueChange = { iqraHalaman = it },
+                  value = formState.iqraPage,
+                  onValueChange = { viewModel.updateIqra(formState.iqraLevel, it) },
                   label = { Text("Halaman (1 - 32)") },
                   keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                   singleLine = true,
@@ -479,7 +570,7 @@ fun SetoranScreen(
                     .testTag("input_iqra_halaman")
                 )
               } else {
-                // Al-Qur'an Form (#19)
+                // Al-Qur'an Form: Surah, Ayat Mulai, Ayat Akhir, Juz, Halaman
                 Text(
                   text = "Detail Tilawah Al-Qur'an",
                   fontSize = 13.sp,
@@ -492,8 +583,16 @@ fun SetoranScreen(
                   horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                   OutlinedTextField(
-                    value = quranSurah,
-                    onValueChange = { quranSurah = it },
+                    value = formState.quranSurah,
+                    onValueChange = {
+                      viewModel.updateQuran(
+                        surah = it,
+                        ayatMulai = formState.quranAyatMulai,
+                        ayatAkhir = formState.quranAyatAkhir,
+                        juz = formState.quranJuz,
+                        page = formState.quranHalaman
+                      )
+                    },
                     label = { Text("Surah *") },
                     singleLine = true,
                     modifier = Modifier
@@ -501,9 +600,18 @@ fun SetoranScreen(
                       .testTag("input_quran_surah")
                   )
                   OutlinedTextField(
-                    value = quranJuz,
-                    onValueChange = { quranJuz = it },
-                    label = { Text("Juz (Opsional)") },
+                    value = formState.quranJuz.toString(),
+                    onValueChange = {
+                      val j = it.toIntOrNull() ?: formState.quranJuz
+                      viewModel.updateQuran(
+                        surah = formState.quranSurah,
+                        ayatMulai = formState.quranAyatMulai,
+                        ayatAkhir = formState.quranAyatAkhir,
+                        juz = j,
+                        page = formState.quranHalaman
+                      )
+                    },
+                    label = { Text("Juz (Ops)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -515,8 +623,16 @@ fun SetoranScreen(
                   horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                   OutlinedTextField(
-                    value = quranAyatMulai,
-                    onValueChange = { quranAyatMulai = it },
+                    value = formState.quranAyatMulai,
+                    onValueChange = {
+                      viewModel.updateQuran(
+                        surah = formState.quranSurah,
+                        ayatMulai = it,
+                        ayatAkhir = formState.quranAyatAkhir,
+                        juz = formState.quranJuz,
+                        page = formState.quranHalaman
+                      )
+                    },
                     label = { Text("Ayat Mulai *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -525,8 +641,16 @@ fun SetoranScreen(
                       .testTag("input_quran_ayat_mulai")
                   )
                   OutlinedTextField(
-                    value = quranAyatAkhir,
-                    onValueChange = { quranAyatAkhir = it },
+                    value = formState.quranAyatAkhir,
+                    onValueChange = {
+                      viewModel.updateQuran(
+                        surah = formState.quranSurah,
+                        ayatMulai = formState.quranAyatMulai,
+                        ayatAkhir = it,
+                        juz = formState.quranJuz,
+                        page = formState.quranHalaman
+                      )
+                    },
                     label = { Text("Ayat Akhir *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -535,8 +659,16 @@ fun SetoranScreen(
                       .testTag("input_quran_ayat_akhir")
                   )
                   OutlinedTextField(
-                    value = quranHalaman,
-                    onValueChange = { quranHalaman = it },
+                    value = formState.quranHalaman,
+                    onValueChange = {
+                      viewModel.updateQuran(
+                        surah = formState.quranSurah,
+                        ayatMulai = formState.quranAyatMulai,
+                        ayatAkhir = formState.quranAyatAkhir,
+                        juz = formState.quranJuz,
+                        page = it
+                      )
+                    },
                     label = { Text("Hal (Ops)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -553,15 +685,40 @@ fun SetoranScreen(
                 color = TextPrimary
               )
 
-              ResultSegmentedControl(
-                selected = hasil,
-                onSelected = { hasil = it }
-              )
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
+                  .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+              ) {
+                SetoranResult.values().forEach { res ->
+                  val isSel = formState.hasil == res
+                  val selColor = if (res == SetoranResult.LANJUT) StatusLanjut else StatusUlang
+                  Box(
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(38.dp)
+                      .clip(RoundedCornerShape(8.dp))
+                      .background(if (isSel) selColor else Color.Transparent)
+                      .clickable { viewModel.updateHasil(res) }
+                      .testTag("result_${res.name.lowercase()}"),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = if (res == SetoranResult.LANJUT) "LANJUT" else "ULANG",
+                      color = if (isSel) Color.White else TextSecondary,
+                      fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                      fontSize = 12.sp
+                    )
+                  }
+                }
+              }
 
               // Catatan Guru
               OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
+                value = formState.notes,
+                onValueChange = { viewModel.updateNotes(it) },
                 label = { Text("Catatan Guru (Opsional)") },
                 placeholder = { Text("Contoh: Perhatikan makhraj Ha' dan Kho'") },
                 modifier = Modifier
@@ -572,8 +729,8 @@ fun SetoranScreen(
             }
           }
         }
-      } else {
-        // When Izin / Sakit / Alpha - only show optional notes (#17)
+      } else if (selectedStudent != null) {
+        // When Izin / Sakit / Alpha - only show optional notes
         item {
           Card(
             modifier = Modifier.fillMaxWidth(),
@@ -586,15 +743,15 @@ fun SetoranScreen(
               verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
               Text(
-                text = "Keterangan Ketidakhadiran (${attendance.label})",
+                text = "Keterangan Ketidakhadiran (${formState.attendance.name})",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
               )
 
               OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
+                value = formState.notes,
+                onValueChange = { viewModel.updateNotes(it) },
                 label = { Text("Catatan Izin/Sakit/Alasan (Opsional)") },
                 placeholder = { Text("Contoh: Ada surat keterangan dokter") },
                 modifier = Modifier.fillMaxWidth(),
@@ -605,14 +762,14 @@ fun SetoranScreen(
         }
       }
 
-      // Validation Error
-      if (validationError != null) {
+      // Validation Error Message
+      if (errorMessage != null) {
         item {
-          ErrorStateBanner(message = validationError!!)
+          ErrorStateBanner(message = errorMessage!!)
         }
       }
 
-      // Success State (#20)
+      // Success Confirmation State with "Siswa Berikutnya"
       if (successMessage != null) {
         item {
           Card(
@@ -649,14 +806,8 @@ fun SetoranScreen(
               ) {
                 Button(
                   onClick = {
-                    // Advance to next student
-                    val currentIndex = groupStudents.indexOfFirst { it.id == selectedStudentId }
-                    if (currentIndex != -1 && currentIndex + 1 < groupStudents.size) {
-                      selectedStudentId = groupStudents[currentIndex + 1].id
-                    } else {
-                      selectedStudentId = groupStudents.firstOrNull()?.id
-                    }
-                    successMessage = null
+                    viewModel.selectNextStudent()
+                    viewModel.dismissMessage()
                   },
                   colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
                   shape = RoundedCornerShape(10.dp),
@@ -671,7 +822,7 @@ fun SetoranScreen(
 
                 OutlinedButton(
                   onClick = {
-                    selectedStudent?.let { onNavigateToStudentDetail(it.id) }
+                    selectedStudent?.let { onNavigateToStudentDetail(it.student.id) }
                   },
                   shape = RoundedCornerShape(10.dp),
                   colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenPrimary),
@@ -687,7 +838,7 @@ fun SetoranScreen(
       }
     }
 
-    // Sticky Bottom Save Button (#18, #41)
+    // Sticky Bottom Save Button
     Surface(
       modifier = Modifier
         .align(Alignment.BottomCenter)
@@ -702,71 +853,8 @@ fun SetoranScreen(
           .padding(horizontal = 16.dp, vertical = 12.dp)
       ) {
         Button(
-          onClick = {
-            if (isPeriodClosed) {
-              validationError = "Periode sudah DITUTUP. Tidak dapat menambah setoran baru (BR-PERIOD-004)."
-              return@Button
-            }
-
-            if (selectedStudent == null) {
-              validationError = "Pilih santri terlebih dahulu"
-              return@Button
-            }
-
-            if (attendance == AttendanceStatus.HADIR) {
-              if (learningType == LearningType.IQRA) {
-                val hal = iqraHalaman.toIntOrNull()
-                if (hal == null || hal < 1 || hal > 32) {
-                  validationError = "Halaman IQRA harus berupa angka valid (1-32)"
-                  return@Button
-                }
-              } else {
-                if (quranSurah.isBlank()) {
-                  validationError = "Nama Surah Al-Qur'an wajib diisi (BR-DEPOSIT-007)"
-                  return@Button
-                }
-                val start = quranAyatMulai.toIntOrNull()
-                val end = quranAyatAkhir.toIntOrNull()
-                if (start == null || start < 1) {
-                  validationError = "Ayat Mulai harus berupa angka positif minimal 1 (BR-DEPOSIT-008)"
-                  return@Button
-                }
-                if (end == null || end < 1) {
-                  validationError = "Ayat Akhir harus berupa angka positif minimal 1 (BR-DEPOSIT-008)"
-                  return@Button
-                }
-                if (start > end) {
-                  validationError = "Rentang ayat tidak valid: Ayat Mulai ($start) tidak boleh lebih besar dari Ayat Akhir ($end)"
-                  return@Button
-                }
-              }
-            }
-
-            validationError = null
-            val newRecord = SetoranRecord(
-              id = "REC-${System.currentTimeMillis() % 10000}",
-              studentId = selectedStudent.id,
-              studentName = selectedStudent.name,
-              className = selectedStudent.className,
-              groupName = selectedStudent.groupName,
-              timestamp = "20 Sep 2026 • 09:42",
-              teacherName = DataProvider.loggedInTeacher.name,
-              attendance = attendance,
-              learningType = learningType,
-              iqraTahap = iqraTahap,
-              iqraHalaman = iqraHalaman.toIntOrNull() ?: 1,
-              quranSurah = quranSurah,
-              quranJuz = quranJuz,
-              quranAyatMulai = quranAyatMulai.toIntOrNull() ?: 1,
-              quranAyatAkhir = quranAyatAkhir.toIntOrNull() ?: 1,
-              quranHalaman = quranHalaman.toIntOrNull() ?: 1,
-              hasil = hasil,
-              notes = notes
-            )
-            DataProvider.addSetoran(newRecord)
-            savedRecordId = newRecord.id
-            successMessage = "Setoran ${selectedStudent.name} berhasil disimpan."
-          },
+          onClick = { viewModel.submitSetoran() },
+          enabled = !isSubmitting && !isPeriodClosed && selectedStudent != null,
           colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
           shape = RoundedCornerShape(12.dp),
           modifier = Modifier
@@ -774,13 +862,23 @@ fun SetoranScreen(
             .height(52.dp)
             .testTag("btn_simpan_setoran")
         ) {
-          Icon(Icons.Default.Check, contentDescription = null)
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(
-            text = if (attendance == AttendanceStatus.HADIR) "Simpan Setoran" else "Simpan Kehadiran (${attendance.label})",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
-          )
+          if (isSubmitting) {
+            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Menyimpan...", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+          } else {
+            Icon(Icons.Default.Check, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = if (formState.attendance == SetoranAttendanceStatus.HADIR) {
+                "Simpan Setoran"
+              } else {
+                "Simpan Kehadiran (${formState.attendance.name})"
+              },
+              fontSize = 15.sp,
+              fontWeight = FontWeight.Bold
+            )
+          }
         }
       }
     }
