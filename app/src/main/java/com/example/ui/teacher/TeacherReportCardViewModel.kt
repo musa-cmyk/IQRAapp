@@ -107,7 +107,7 @@ class TeacherReportCardViewModel(
       if (student == null) {
         _uiState.value = _uiState.value.copy(
           isLoading = false,
-          errorMessage = "Data santri tidak ditemukan."
+          errorMessage = "Data siswa tidak ditemukan."
         )
         return@launch
       }
@@ -187,7 +187,7 @@ class TeacherReportCardViewModel(
           periodId = targetPeriod.id,
           periodName = targetPeriod.name,
           isPeriodClosed = true,
-          errorMessage = "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk santri ini."
+          errorMessage = "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk siswa ini."
         )
         return@launch
       }
@@ -321,7 +321,7 @@ class TeacherReportCardViewModel(
       val reason = when {
         state.isPeriodClosed -> "Periode telah ditutup. Rapor tidak dapat diubah."
         state.isFinal -> "Report Card telah difinalisasi."
-        !state.isAuthorizedPrimaryTeacher -> "Anda bukan guru pembimbing aktif untuk santri ini."
+        !state.isAuthorizedPrimaryTeacher -> "Anda bukan guru pembimbing aktif untuk siswa ini."
         else -> "Report Card terkunci."
       }
       _uiState.value = _uiState.value.copy(errorMessage = "Tidak dapat menyimpan: $reason")
@@ -376,7 +376,7 @@ class TeacherReportCardViewModel(
       val reason = when {
         state.isPeriodClosed -> "Periode telah ditutup. Rapor tidak dapat difinalisasi."
         state.isFinal -> "Report Card telah difinalisasi."
-        !state.isAuthorizedPrimaryTeacher -> "Anda bukan guru pembimbing aktif untuk santri ini."
+        !state.isAuthorizedPrimaryTeacher -> "Anda bukan guru pembimbing aktif untuk siswa ini."
         else -> "Report Card terkunci."
       }
       _uiState.value = _uiState.value.copy(errorMessage = "Tidak dapat finalisasi: $reason")

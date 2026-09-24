@@ -387,7 +387,7 @@ class SetoranViewModel(
 
     val studentItem = _selectedStudent.value
     if (studentItem == null) {
-      _errorMessage.value = "Pilih santri terlebih dahulu."
+      _errorMessage.value = "Pilih siswa terlebih dahulu."
       return
     }
 
@@ -486,7 +486,7 @@ class SetoranViewModel(
             }
           },
           onFailure = { err ->
-            _errorMessage.value = err.message ?: "Gagal menyimpan setoran santri."
+            _errorMessage.value = err.message ?: "Gagal menyimpan setoran siswa."
           }
         )
       } catch (e: Exception) {

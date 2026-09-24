@@ -221,7 +221,7 @@ fun KelompokSayaScreen(
               item {
                 EmptyStateCard(
                   title = "Anda belum memiliki Kelompok Tahsin",
-                  description = "Buat kelompok belajar untuk mulai mengelola dan membimbing santri tilawah Anda pada periode ini.",
+                  description = "Buat kelompok belajar untuk mulai mengelola dan membimbing siswa tilawah Anda pada periode ini.",
                   actionLabel = "Buat Kelompok",
                   onAction = { showCreateModal = true }
                 )
@@ -261,7 +261,7 @@ fun KelompokSayaScreen(
                           color = TextPrimary
                         )
                         Text(
-                          text = "${itemUi.studentCount} santri aktif",
+                          text = "${itemUi.studentCount} siswa aktif",
                           fontSize = 13.sp,
                           color = TextSecondary
                         )
@@ -413,7 +413,7 @@ fun KelompokSayaScreen(
               }
               is UiState.Empty -> {
                 Text(
-                  text = "Belum ada data santri aktif.",
+                  text = "Belum ada data siswa aktif.",
                   fontSize = 13.sp,
                   color = TextSecondary,
                   modifier = Modifier.padding(16.dp)
@@ -435,7 +435,7 @@ fun KelompokSayaScreen(
 
                 if (filtered.isEmpty()) {
                   Text(
-                    text = "Tidak ada santri yang sesuai pencarian.",
+                    text = "Tidak ada siswa yang sesuai pencarian.",
                     fontSize = 13.sp,
                     color = TextSecondary,
                     modifier = Modifier.padding(16.dp)

@@ -137,7 +137,7 @@ fun AdminDashboardScreen(
           StatCard(
             title = "Siswa Aktif",
             value = "${uiState.activeStudentsCount}",
-            subtitle = "Santri aktif terdaftar",
+            subtitle = "Siswa aktif terdaftar",
             icon = Icons.Default.Groups,
             modifier = Modifier.weight(1f).testTag("stat_siswa_aktif"),
             onClick = onNavigateToStudents

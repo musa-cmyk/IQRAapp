@@ -34,11 +34,11 @@ class AdminStudentViewModel(
       _studentsState.value = UiState.Loading
       studentRepository.observeAllStudents()
         .catch { e ->
-          _studentsState.value = UiState.Error(e.message ?: "Gagal memuat data santri.")
+          _studentsState.value = UiState.Error(e.message ?: "Gagal memuat data siswa.")
         }
         .collect { list ->
           if (list.isEmpty()) {
-            _studentsState.value = UiState.Empty("Belum ada santri terdaftar. Silakan tambah santri baru.")
+            _studentsState.value = UiState.Empty("Belum ada siswa terdaftar. Silakan tambah siswa baru.")
           } else {
             _studentsState.value = UiState.Success(list)
           }
@@ -61,11 +61,11 @@ class AdminStudentViewModel(
       )
       studentRepository.createStudent(doc)
         .onSuccess {
-          _actionMessage.value = "Santri '$name' berhasil ditambahkan."
+          _actionMessage.value = "Siswa '$name' berhasil ditambahkan."
           onComplete(true)
         }
         .onFailure { e ->
-          _errorMessage.value = e.message ?: "Gagal menambahkan santri."
+          _errorMessage.value = e.message ?: "Gagal menambahkan siswa."
           onComplete(false)
         }
     }
@@ -78,11 +78,11 @@ class AdminStudentViewModel(
     viewModelScope.launch {
       studentRepository.updateStudent(student)
         .onSuccess {
-          _actionMessage.value = "Data santri '${student.name}' berhasil diperbarui."
+          _actionMessage.value = "Data siswa '${student.name}' berhasil diperbarui."
           onComplete(true)
         }
         .onFailure { e ->
-          _errorMessage.value = e.message ?: "Gagal memperbarui santri."
+          _errorMessage.value = e.message ?: "Gagal memperbarui siswa."
           onComplete(false)
         }
     }
@@ -100,11 +100,11 @@ class AdminStudentViewModel(
       }
       studentRepository.updateStatus(student.id, newStatus)
         .onSuccess {
-          _actionMessage.value = "Status santri '${student.name}' diubah menjadi ${newStatus.name}."
+          _actionMessage.value = "Status siswa '${student.name}' diubah menjadi ${newStatus.name}."
           onComplete(true)
         }
         .onFailure { e ->
-          _errorMessage.value = e.message ?: "Gagal mengubah status santri."
+          _errorMessage.value = e.message ?: "Gagal mengubah status siswa."
           onComplete(false)
         }
     }

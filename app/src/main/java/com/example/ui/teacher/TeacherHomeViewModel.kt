@@ -121,7 +121,7 @@ class TeacherHomeViewModel(
     val items = rawRecentRecords.map { r ->
       TeacherRecentActivityItem(
         record = r,
-        studentName = studentNameCache[r.studentId]?.ifBlank { "Santri" } ?: "Santri"
+        studentName = studentNameCache[r.studentId]?.ifBlank { "Siswa" } ?: "Siswa"
       )
     }
     _uiState.value = _uiState.value.copy(recentActivities = items)

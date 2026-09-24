@@ -73,7 +73,7 @@ fun AdminPeriodManagementScreen(
               color = TextPrimary
             )
             Text(
-              text = "Kelola status aktif & semester KBM (Firestore)",
+              text = "Kelola status aktif & semester KBM",
               fontSize = 12.sp,
               color = TextSecondary
             )
@@ -191,7 +191,7 @@ fun AdminPeriodManagementScreen(
           item {
             EmptyStateCard(
               title = "Belum Ada Periode",
-              description = state.message.ifBlank { "Belum ada periode yang terdaftar di Firestore. Klik Tambah untuk membuat periode baru." },
+              description = state.message.ifBlank { "Belum ada periode yang terdaftar. Klik Tambah untuk membuat periode baru." },
               actionLabel = "Tambah Periode",
               onAction = { showCreateModal = true }
             )
@@ -352,7 +352,7 @@ fun AdminPeriodManagementScreen(
                 reopenReasonError = null
               },
               label = { Text("Alasan Pembukaan Kembali *") },
-              placeholder = { Text("Contoh: Perbaikan data nilai santri gelombang 1") },
+              placeholder = { Text("Contoh: Perbaikan data nilai siswa gelombang 1") },
               isError = reopenReasonError != null,
               supportingText = {
                 if (reopenReasonError != null) {

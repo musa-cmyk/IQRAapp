@@ -53,7 +53,7 @@ class TeacherStudentsViewModel(
         ) { assignments, allStudents, groups ->
           val activeAssignments = assignments.filter { it.status == AssignmentDocStatus.ACTIVE.name }
           if (activeAssignments.isEmpty()) {
-            UiState.Empty("Belum ada santri aktif dalam bimbingan Anda pada periode ini.")
+            UiState.Empty("Belum ada siswa aktif dalam bimbingan Anda pada periode ini.")
           } else {
             val studentMap = allStudents.associateBy { it.id }
             val groupMap = groups.associateBy { it.id }
@@ -70,7 +70,7 @@ class TeacherStudentsViewModel(
             }
 
             if (items.isEmpty()) {
-              UiState.Empty("Belum ada santri aktif dalam bimbingan Anda pada periode ini.")
+              UiState.Empty("Belum ada siswa aktif dalam bimbingan Anda pada periode ini.")
             } else {
               UiState.Success(items)
             }
@@ -78,7 +78,7 @@ class TeacherStudentsViewModel(
         }
       }
     }
-    .catch { e -> emit(UiState.Error(e.message ?: "Gagal memuat data santri bimbingan.")) }
+    .catch { e -> emit(UiState.Error(e.message ?: "Gagal memuat data siswa bimbingan.")) }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState.Loading)
 
   init {

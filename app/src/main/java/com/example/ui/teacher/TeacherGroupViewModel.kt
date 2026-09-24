@@ -94,7 +94,7 @@ class TeacherGroupViewModel(
           observeAllActiveAssignmentsInPeriod(period.id)
         ) { students, assignments ->
           if (students.isEmpty()) {
-            UiState.Empty("Belum ada data santri aktif.")
+            UiState.Empty("Belum ada data siswa aktif.")
           } else {
             val assignmentByStudent = assignments.associateBy { it.studentId }
             val items = students.map { s ->
@@ -110,7 +110,7 @@ class TeacherGroupViewModel(
         }
       }
     }
-    .catch { e -> emit(UiState.Error(e.message ?: "Gagal memuat daftar santri.")) }
+    .catch { e -> emit(UiState.Error(e.message ?: "Gagal memuat daftar siswa.")) }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState.Loading)
 
   private val _actionMessage = MutableStateFlow<String?>(null)
@@ -219,13 +219,13 @@ class TeacherGroupViewModel(
       }
 
       if (successCount > 0 && failureError == null) {
-        _actionMessage.value = "Berhasil menambahkan $successCount santri ke kelompok."
+        _actionMessage.value = "Berhasil menambahkan $successCount siswa ke kelompok."
         onComplete(true)
       } else if (successCount > 0 && failureError != null) {
-        _actionMessage.value = "Berhasil menambahkan $successCount santri. Catatan: $failureError"
+        _actionMessage.value = "Berhasil menambahkan $successCount siswa. Catatan: $failureError"
         onComplete(true)
       } else {
-        _errorMessage.value = failureError ?: "Gagal menambahkan santri ke kelompok."
+        _errorMessage.value = failureError ?: "Gagal menambahkan siswa ke kelompok."
         onComplete(false)
       }
     }

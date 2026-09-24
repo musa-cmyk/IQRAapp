@@ -72,7 +72,7 @@ fun AdminStudentManagementScreen(
               color = TextPrimary
             )
             Text(
-              text = "Master data seluruh santri terdaftar (Firestore)",
+              text = "Master data seluruh siswa terdaftar",
               fontSize = 12.sp,
               color = TextSecondary
             )
@@ -182,7 +182,7 @@ fun AdminStudentManagementScreen(
         OutlinedTextField(
           value = searchQuery,
           onValueChange = { searchQuery = it },
-          placeholder = { Text("Cari nama santri, NIS, atau kelas...") },
+          placeholder = { Text("Cari nama siswa, NIS, atau kelas...") },
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
           trailingIcon = {
             if (searchQuery.isNotEmpty()) {
@@ -242,9 +242,9 @@ fun AdminStudentManagementScreen(
         is UiState.Empty -> {
           item {
             EmptyStateCard(
-              title = "Belum Ada Santri Terdaftar",
-              description = state.message.ifBlank { "Belum ada santri terdaftar di database. Silakan klik Tambah untuk mendaftarkan santri baru." },
-              actionLabel = "Tambah Santri",
+              title = "Belum Ada Siswa Terdaftar",
+              description = state.message.ifBlank { "Belum ada siswa terdaftar di database. Silakan klik Tambah untuk mendaftarkan siswa baru." },
+              actionLabel = "Tambah Siswa",
               onAction = {
                 studentNameInput = ""
                 studentClassInput = "1A"
@@ -257,7 +257,7 @@ fun AdminStudentManagementScreen(
         is UiState.Error -> {
           item {
             EmptyStateCard(
-              title = "Gagal Memuat Data Santri",
+              title = "Gagal Memuat Data Siswa",
               description = state.message,
               actionLabel = "Coba Lagi",
               onAction = { viewModel.loadStudents() }
@@ -278,7 +278,7 @@ fun AdminStudentManagementScreen(
             item {
               EmptyStateCard(
                 title = "Data Siswa Tidak Ditemukan",
-                description = "Tidak ada santri yang cocok dengan kriteria filter yang Anda terapkan."
+                description = "Tidak ada siswa yang cocok dengan kriteria filter yang Anda terapkan."
               )
             }
           } else {
@@ -381,14 +381,14 @@ fun AdminStudentManagementScreen(
       AlertDialog(
         onDismissRequest = { showCreateModal = false },
         title = {
-          Text("Tambah Santri Baru", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+          Text("Tambah Siswa Baru", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
               value = studentNameInput,
               onValueChange = { studentNameInput = it },
-              label = { Text("Nama Lengkap Santri *") },
+              label = { Text("Nama Lengkap Siswa *") },
               placeholder = { Text("Contoh: Ahmad Fauzan") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
@@ -406,7 +406,7 @@ fun AdminStudentManagementScreen(
             OutlinedTextField(
               value = studentNumberInput,
               onValueChange = { studentNumberInput = it },
-              label = { Text("Nomor Induk Santri (NIS / Opsional)") },
+              label = { Text("Nomor Induk Siswa (NIS / Opsional)") },
               placeholder = { Text("Contoh: 2026001") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
@@ -431,7 +431,7 @@ fun AdminStudentManagementScreen(
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
             enabled = studentNameInput.isNotBlank() && studentClassInput.isNotBlank()
           ) {
-            Text("Simpan Santri", fontWeight = FontWeight.Bold)
+            Text("Simpan Siswa", fontWeight = FontWeight.Bold)
           }
         },
         dismissButton = {
@@ -447,14 +447,14 @@ fun AdminStudentManagementScreen(
       AlertDialog(
         onDismissRequest = { editingStudentTarget = null },
         title = {
-          Text("Edit Data Santri", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+          Text("Edit Data Siswa", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
               value = studentNameInput,
               onValueChange = { studentNameInput = it },
-              label = { Text("Nama Lengkap Santri *") },
+              label = { Text("Nama Lengkap Siswa *") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
             )
@@ -470,7 +470,7 @@ fun AdminStudentManagementScreen(
             OutlinedTextField(
               value = studentNumberInput,
               onValueChange = { studentNumberInput = it },
-              label = { Text("Nomor Induk Santri (NIS / Opsional)") },
+              label = { Text("Nomor Induk Siswa (NIS / Opsional)") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth()
             )

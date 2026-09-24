@@ -67,7 +67,7 @@ fun SiswaSayaScreen(
             color = TextPrimary
           )
           Text(
-            text = "Daftar santri bimbingan aktif (Firestore)",
+            text = "Daftar siswa bimbingan aktif",
             fontSize = 12.sp,
             color = TextSecondary
           )
@@ -101,7 +101,7 @@ fun SiswaSayaScreen(
         item {
           EmptyStateCard(
             title = "Belum Ada Periode Aktif",
-            description = "Saat ini belum ada periode KBM yang dibuka oleh Admin. Daftar santri bimbingan akan tampil setelah periode diaktifkan."
+            description = "Saat ini belum ada periode KBM yang dibuka oleh Admin. Daftar siswa bimbingan akan tampil setelah periode diaktifkan."
           )
         }
       }
@@ -119,7 +119,7 @@ fun SiswaSayaScreen(
           OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Cari nama santri atau kelas...") },
+            placeholder = { Text("Cari nama siswa atau kelas...") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
             trailingIcon = {
               if (searchQuery.isNotEmpty()) {
@@ -170,7 +170,7 @@ fun SiswaSayaScreen(
             item {
               EmptyStateCard(
                 title = "Belum Ada Siswa Bimbingan",
-                description = sState.message.ifBlank { "Anda belum memiliki santri aktif dalam bimbingan pada periode ini. Silakan buka menu Kelompok untuk menambahkan santri." }
+                description = sState.message.ifBlank { "Anda belum memiliki siswa aktif dalam bimbingan pada periode ini. Silakan buka menu Kelompok untuk menambahkan siswa." }
               )
             }
           }

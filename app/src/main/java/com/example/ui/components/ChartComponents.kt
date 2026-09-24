@@ -213,7 +213,7 @@ fun ProgressStageBreakdown(
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
       Text(
-        text = "Distribusi Tahapan Santri",
+        text = "Distribusi Tahapan Siswa",
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         color = TextPrimary

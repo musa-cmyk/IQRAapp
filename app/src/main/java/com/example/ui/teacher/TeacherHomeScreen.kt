@@ -125,7 +125,7 @@ fun TeacherHomeScreen(
                     modifier = Modifier.size(14.dp)
                   )
                   Text(
-                    text = "${uiState.belumTercatatCount} santri belum dicatat tilawah/kehadiran hari ini",
+                    text = "${uiState.belumTercatatCount} siswa belum dicatat tilawah/kehadiran hari ini",
                     fontSize = 11.sp,
                     color = Color.White,
                     fontWeight = FontWeight.Medium
@@ -158,7 +158,7 @@ fun TeacherHomeScreen(
         )
 
         StatCard(
-          title = "Total Santri",
+          title = "Total Siswa",
           value = "${uiState.studentsCount}",
           subtitle = "Teralokasi",
           icon = Icons.Default.Person,
@@ -298,7 +298,7 @@ fun TeacherHomeScreen(
           ) {
             Icon(Icons.Default.People, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Santri", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Siswa", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
           }
 
           OutlinedButton(

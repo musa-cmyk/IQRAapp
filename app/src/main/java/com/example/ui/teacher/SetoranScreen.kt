@@ -282,13 +282,13 @@ fun SetoranScreen(
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Text(
-                  text = "Pilih Santri",
+                  text = "Pilih Siswa",
                   fontSize = 14.sp,
                   fontWeight = FontWeight.Bold,
                   color = TextPrimary
                 )
                 Text(
-                  text = "${groupStudents.size} santri di kelompok",
+                  text = "${groupStudents.size} siswa di kelompok",
                   fontSize = 12.sp,
                   color = IslamicGreenPrimary,
                   fontWeight = FontWeight.SemiBold
@@ -335,7 +335,7 @@ fun SetoranScreen(
                 }
               } else {
                 Text(
-                  text = "Belum ada santri yang ditugaskan ke kelompok ini.",
+                  text = "Belum ada siswa yang ditugaskan ke kelompok ini.",
                   fontSize = 12.sp,
                   color = TextMuted
                 )
@@ -345,7 +345,7 @@ fun SetoranScreen(
         }
       }
 
-      // 4. Previous Progress Info Card (Derived from Firestore)
+      // 4. Previous Progress Info Card
       if (selectedStudent != null && previousProgress != null) {
         val prog = previousProgress!!
         item {
@@ -383,7 +383,7 @@ fun SetoranScreen(
 
                 Column {
                   Text(
-                    text = "Progres Terakhir (Firestore)",
+                    text = "Progres Terakhir",
                     fontSize = 11.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.Medium
@@ -395,7 +395,7 @@ fun SetoranScreen(
                     color = TextPrimary
                   )
                   Text(
-                    text = "Santri: ${selectedStudent!!.student.name}",
+                    text = "Siswa: ${selectedStudent!!.student.name}",
                     fontSize = 11.sp,
                     color = TextMuted
                   )

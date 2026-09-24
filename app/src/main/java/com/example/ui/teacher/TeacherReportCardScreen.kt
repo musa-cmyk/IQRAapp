@@ -70,7 +70,7 @@ fun TeacherReportCardScreen(
               modifier = Modifier.size(48.dp)
             )
             Text(
-              text = uiState.errorMessage ?: "Data santri tidak ditemukan.",
+              text = uiState.errorMessage ?: "Data siswa tidak ditemukan.",
               fontSize = 15.sp,
               fontWeight = FontWeight.Medium,
               color = TextPrimary
@@ -284,7 +284,7 @@ fun TeacherReportCardScreen(
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Text(
-                  text = "Rekapitulasi Kehadiran Santri",
+                  text = "Rekapitulasi Kehadiran Siswa",
                   fontSize = 14.sp,
                   fontWeight = FontWeight.Bold,
                   color = TextPrimary
@@ -398,7 +398,7 @@ fun TeacherReportCardScreen(
                 value = uiState.catatanGuru,
                 onValueChange = { if (!uiState.isLocked) viewModel.updateCatatanGuru(it) },
                 readOnly = uiState.isLocked,
-                placeholder = { Text("Tulis evaluasi dan pesan motivasi untuk santri...") },
+                placeholder = { Text("Tulis evaluasi dan pesan motivasi untuk siswa...") },
                 modifier = Modifier
                   .fillMaxWidth()
                   .testTag("input_catatan_report"),

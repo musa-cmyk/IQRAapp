@@ -220,8 +220,8 @@ fun PdfReportPreviewScreen(
                   Text("${reportData.totalGroups} Rombongan Belajar", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                  Text("Total Santri Binaan:", fontSize = 11.sp)
-                  Text("${reportData.totalStudents} Santri", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                  Text("Total Siswa Binaan:", fontSize = 11.sp)
+                  Text("${reportData.totalStudents} Siswa", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                   Text("Total Sesi Setoran Tilawah:", fontSize = 11.sp)
@@ -237,7 +237,7 @@ fun PdfReportPreviewScreen(
                   )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                  Text("Status Rapor Santri:", fontSize = 11.sp)
+                  Text("Status Rapor Siswa:", fontSize = 11.sp)
                   Text(
                     "FINAL: ${reportData.reportCardFinal} | DRAFT: ${reportData.reportCardDraft}",
                     fontSize = 11.sp,
@@ -249,7 +249,7 @@ fun PdfReportPreviewScreen(
             }
 
             // Distribution Graph inside PDF
-            Text("Distribusi Jenjang Tilawah Santri:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Distribusi Jenjang Tilawah Siswa:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             val stagesList = listOf(
               Triple("IQRA 1 - 2", (reportData.stageCounts["Iqra 1"] ?: 0) + (reportData.stageCounts["Iqra 2"] ?: 0), Color(0xFF38BDF8)),
               Triple("IQRA 3 - 4", (reportData.stageCounts["Iqra 3"] ?: 0) + (reportData.stageCounts["Iqra 4"] ?: 0), Color(0xFF34D399)),

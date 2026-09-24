@@ -77,7 +77,7 @@ fun StudentDetailScreen(
             Icon(Icons.Default.ArrowBack, contentDescription = "Kembali")
           }
           Text(
-            text = "Detail Perkembangan Santri",
+            text = "Detail Perkembangan Siswa",
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
@@ -107,7 +107,7 @@ fun StudentDetailScreen(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            val studentName = uiState.student?.name ?: "Santri"
+            val studentName = uiState.student?.name ?: "Siswa"
             StudentAvatar(name = studentName, size = 56.dp)
 
             Column(modifier = Modifier.weight(1f)) {
@@ -293,7 +293,7 @@ fun StudentDetailScreen(
             contentAlignment = Alignment.Center
           ) {
             Text(
-              text = "Belum ada riwayat setoran untuk santri ini.",
+              text = "Belum ada riwayat setoran untuk siswa ini.",
               color = TextMuted,
               fontSize = 13.sp
             )
@@ -473,7 +473,7 @@ fun StudentDetailScreen(
       },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("Santri: ${uiState.student?.name ?: "-"}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+          Text("Siswa: ${uiState.student?.name ?: "-"}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
 
           if (editAttendance == SetoranAttendanceStatus.HADIR) {
             if (editLearningType == SetoranLearningType.IQRA) {

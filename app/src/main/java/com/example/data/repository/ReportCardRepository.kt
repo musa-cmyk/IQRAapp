@@ -115,11 +115,11 @@ class ReportCardRepository(
     val assignmentDoc = firestore.collection(FirestoreCollections.STUDENT_ASSIGNMENTS)
       .document("${reportCard.periodId}_${reportCard.studentId}").get().await()
     if (!assignmentDoc.exists()) {
-      throw IllegalStateException("Penetapan pembimbing santri tidak ditemukan.")
+      throw IllegalStateException("Penetapan pembimbing siswa tidak ditemukan.")
     }
     val assignmentStatus = assignmentDoc.getString("status")
     if (assignmentStatus != AssignmentDocStatus.ACTIVE.name) {
-      throw IllegalStateException("Penetapan pembimbing santri tidak aktif.")
+      throw IllegalStateException("Penetapan pembimbing siswa tidak aktif.")
     }
     val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
     if (primaryTeacher != authoritativeTeacher) {
@@ -169,11 +169,11 @@ class ReportCardRepository(
     val assignmentDoc = firestore.collection(FirestoreCollections.STUDENT_ASSIGNMENTS)
       .document("${periodId}_${studentId}").get().await()
     if (!assignmentDoc.exists()) {
-      throw IllegalStateException("Penetapan pembimbing santri tidak ditemukan.")
+      throw IllegalStateException("Penetapan pembimbing siswa tidak ditemukan.")
     }
     val assignmentStatus = assignmentDoc.getString("status")
     if (assignmentStatus != AssignmentDocStatus.ACTIVE.name) {
-      throw IllegalStateException("Penetapan pembimbing santri tidak aktif.")
+      throw IllegalStateException("Penetapan pembimbing siswa tidak aktif.")
     }
     val primaryTeacher = assignmentDoc.getString("primaryTeacherId")
     if (primaryTeacher != authoritativeTeacher) {

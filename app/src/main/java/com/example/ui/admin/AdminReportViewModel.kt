@@ -245,7 +245,7 @@ class AdminReportViewModel(
 
     val studentProgresses = activeAssignments.map { assignment ->
       val student = studentMap[assignment.studentId]
-      val studentName = student?.name ?: "Santri"
+      val studentName = student?.name ?: "Siswa"
       val className = student?.className ?: "-"
       val groupName = groupMap[assignment.groupId]?.name ?: "Kelompok"
 

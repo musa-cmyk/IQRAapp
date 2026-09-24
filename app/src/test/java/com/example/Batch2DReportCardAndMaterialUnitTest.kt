@@ -331,18 +331,18 @@ class Batch2DReportCardAndMaterialUnitTest {
   @Test
   fun `AC-2D-14 Closed period without existing report card blocks creation with clear message`() {
     val state = TeacherReportCardUiState(
-      studentName = "Santri Baru",
+      studentName = "Siswa Baru",
       periodId = "closed-period-1",
       isPeriodClosed = true,
       existingReport = null,
-      errorMessage = "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk santri ini."
+      errorMessage = "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk siswa ini."
     )
 
     assertNull("No report card should exist", state.existingReport)
     assertTrue("Period is closed", state.isPeriodClosed)
     assertTrue("State is locked", state.isLocked)
     assertEquals(
-      "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk santri ini.",
+      "Periode akademik telah ditutup dan belum ada rapor yang dibuat untuk siswa ini.",
       state.errorMessage
     )
   }
@@ -351,10 +351,10 @@ class Batch2DReportCardAndMaterialUnitTest {
   fun `AC-2D-15 Assignment validation enforces existence and throws specific error when missing`() {
     fun validateAssignment(assignment: StudentAssignmentDocument?, currentTeacherUid: String): Result<Unit> {
       if (assignment == null) {
-        return Result.failure(IllegalStateException("Penetapan pembimbing santri tidak ditemukan."))
+        return Result.failure(IllegalStateException("Penetapan pembimbing siswa tidak ditemukan."))
       }
       if (assignment.status != AssignmentDocStatus.ACTIVE.name) {
-        return Result.failure(IllegalStateException("Penetapan pembimbing santri tidak aktif."))
+        return Result.failure(IllegalStateException("Penetapan pembimbing siswa tidak aktif."))
       }
       if (assignment.primaryTeacherId != currentTeacherUid) {
         return Result.failure(IllegalStateException("Hanya guru pembimbing aktif yang berhak menyimpan report card."))
@@ -364,7 +364,7 @@ class Batch2DReportCardAndMaterialUnitTest {
 
     val missingResult = validateAssignment(null, "teacher-1")
     assertTrue(missingResult.isFailure)
-    assertEquals("Penetapan pembimbing santri tidak ditemukan.", missingResult.exceptionOrNull()?.message)
+    assertEquals("Penetapan pembimbing siswa tidak ditemukan.", missingResult.exceptionOrNull()?.message)
 
     val inactiveAssignment = StudentAssignmentDocument(
       id = "period-1_student-1",
@@ -376,7 +376,7 @@ class Batch2DReportCardAndMaterialUnitTest {
     )
     val inactiveResult = validateAssignment(inactiveAssignment, "teacher-1")
     assertTrue(inactiveResult.isFailure)
-    assertEquals("Penetapan pembimbing santri tidak aktif.", inactiveResult.exceptionOrNull()?.message)
+    assertEquals("Penetapan pembimbing siswa tidak aktif.", inactiveResult.exceptionOrNull()?.message)
 
     val otherTeacherAssignment = StudentAssignmentDocument(
       id = "period-1_student-1",

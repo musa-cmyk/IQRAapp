@@ -127,7 +127,7 @@ fun AdminReportScreen(
           StatCard(
             title = "Total Siswa",
             value = "${uiState.totalStudents}",
-            subtitle = "Santri aktif terdaftar",
+            subtitle = "Siswa aktif terdaftar",
             icon = Icons.Default.Groups,
             modifier = Modifier.weight(1f).testTag("stat_report_siswa")
           )
@@ -211,14 +211,14 @@ fun AdminReportScreen(
             border = BorderStroke(1.dp, BorderSubtle)
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text("Status Rapor KBM Santri", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+              Text("Status Rapor KBM Siswa", fontWeight = FontWeight.Bold, fontSize = 14.sp)
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Rapor FINAL (Selesai):", fontSize = 12.sp, color = TextSecondary)
-                Text("${uiState.reportCardFinal} santri", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StatusHadir)
+                Text("${uiState.reportCardFinal} siswa", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StatusHadir)
               }
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Rapor DRAFT (Belum Final):", fontSize = 12.sp, color = TextSecondary)
-                Text("${uiState.reportCardDraft} santri", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StatusPending)
+                Text("${uiState.reportCardDraft} siswa", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StatusPending)
               }
             }
           }
@@ -274,7 +274,7 @@ fun AdminReportScreen(
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                  Text("Santri Bimbingan: ${teacher.assignedStudentsCount}", fontSize = 12.sp)
+                  Text("Siswa Bimbingan: ${teacher.assignedStudentsCount}", fontSize = 12.sp)
                   Text(
                     text = "Total Setoran: ${teacher.totalSetoran}",
                     fontSize = 12.sp,
@@ -292,7 +292,7 @@ fun AdminReportScreen(
         // Student Development Report (#33)
         item {
           Text(
-            text = "Laporan Progres Belajar Santri",
+            text = "Laporan Progres Belajar Siswa",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
@@ -302,8 +302,8 @@ fun AdminReportScreen(
         if (uiState.studentProgresses.isEmpty()) {
           item {
             EmptyStateCard(
-              title = "Belum Ada Santri",
-              description = "Tidak ada santri terdaftar pada periode yang dipilih."
+              title = "Belum Ada Siswa",
+              description = "Tidak ada siswa terdaftar pada periode yang dipilih."
             )
           }
         } else {
@@ -358,7 +358,7 @@ fun AdminReportScreen(
             border = BorderStroke(1.dp, BorderSubtle)
           ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-              Text("Distribusi Kehadiran Seluruh Santri", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+              Text("Distribusi Kehadiran Seluruh Siswa", fontWeight = FontWeight.Bold, fontSize = 14.sp)
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                   Text("Hadir", fontSize = 12.sp, color = TextSecondary)

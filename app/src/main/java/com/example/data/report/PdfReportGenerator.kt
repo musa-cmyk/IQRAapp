@@ -159,7 +159,7 @@ object PdfReportGenerator {
 
     canvas.drawText("Total Guru: ${data.totalTeachers} Ustadz/ah", col1X, y + 32f, paint)
     canvas.drawText("Total Kelompok: ${data.totalGroups} Kelompok", col1X, y + 46f, paint)
-    canvas.drawText("Total Santri: ${data.totalStudents} Siswa", col1X, y + 60f, paint)
+    canvas.drawText("Total Siswa: ${data.totalStudents} Siswa", col1X, y + 60f, paint)
     canvas.drawText("Total Sesi Setoran: ${data.totalSetoran} Sesi", col1X, y + 74f, paint)
 
     canvas.drawText("Kehadiran: ${data.hadirPercentage}% (H:${data.attendanceHadir}, I:${data.attendanceIzin}, S:${data.attendanceSakit}, A:${data.attendanceAlpha})", col2X, y + 32f, paint)
@@ -173,13 +173,13 @@ object PdfReportGenerator {
     paint.color = darkText
     paint.textSize = 9.5f
     paint.isFakeBoldText = true
-    canvas.drawText("DISTRIBUSI JENJANG TILAWAH SANTRI", boxLeft, y, paint)
+    canvas.drawText("DISTRIBUSI JENJANG TILAWAH SISWA", boxLeft, y, paint)
 
     y += 12f
     paint.textSize = 8f
     paint.isFakeBoldText = false
-    val stagesText = if (data.stageCounts.isEmpty()) "Belum ada data progres jenjang santri" else {
-      data.stageCounts.entries.joinToString("   |   ") { "${it.key}: ${it.value} santri" }
+    val stagesText = if (data.stageCounts.isEmpty()) "Belum ada data progres jenjang siswa" else {
+      data.stageCounts.entries.joinToString("   |   ") { "${it.key}: ${it.value} siswa" }
     }
     canvas.drawText(stagesText, boxLeft, y, paint)
 
@@ -201,7 +201,7 @@ object PdfReportGenerator {
     canvas.drawText("NO", boxLeft + 4f, y + 11f, paint)
     canvas.drawText("NAMA GURU", boxLeft + 25f, y + 11f, paint)
     canvas.drawText("KELOMPOK", boxLeft + 160f, y + 11f, paint)
-    canvas.drawText("SANTRI", boxLeft + 290f, y + 11f, paint)
+    canvas.drawText("SISWA", boxLeft + 290f, y + 11f, paint)
     canvas.drawText("SETORAN", boxLeft + 350f, y + 11f, paint)
     canvas.drawText("HARI AKTIF", boxLeft + 420f, y + 11f, paint)
 
@@ -249,7 +249,7 @@ object PdfReportGenerator {
     paint.color = greenColor
     paint.textSize = 10f
     paint.isFakeBoldText = true
-    canvas.drawText("RINGKASAN PROGRES BELAJAR SANTRI", boxLeft, y, paint)
+    canvas.drawText("RINGKASAN PROGRES BELAJAR SISWA", boxLeft, y, paint)
 
     y += 12f
     // Table Header
@@ -260,7 +260,7 @@ object PdfReportGenerator {
     paint.textSize = 7.5f
     paint.isFakeBoldText = true
     canvas.drawText("NO", boxLeft + 4f, y + 11f, paint)
-    canvas.drawText("NAMA SANTRI", boxLeft + 24f, y + 11f, paint)
+    canvas.drawText("NAMA SISWA", boxLeft + 24f, y + 11f, paint)
     canvas.drawText("KELAS / KELOMPOK", boxLeft + 155f, y + 11f, paint)
     canvas.drawText("PROGRES TERKINI", boxLeft + 270f, y + 11f, paint)
     canvas.drawText("SETORAN", boxLeft + 375f, y + 11f, paint)
@@ -272,7 +272,7 @@ object PdfReportGenerator {
 
     if (data.studentProgresses.isEmpty()) {
       paint.color = secondaryText
-      canvas.drawText("Belum ada santri terdaftar pada periode ini.", boxLeft + 4f, y + 10f, paint)
+      canvas.drawText("Belum ada siswa terdaftar pada periode ini.", boxLeft + 4f, y + 10f, paint)
       y += 24f
     } else {
       data.studentProgresses.take(20).forEachIndexed { idx, student ->
