@@ -30,7 +30,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.auth.AuthRepository
+import com.example.data.auth.SessionRestoreResult
 import com.example.data.user.UserRepository
 import com.example.model.UserProfile
 import com.example.ui.admin.*
@@ -38,6 +42,7 @@ import com.example.ui.auth.LoginScreen
 import com.example.ui.auth.TeacherRegistrationScreen
 import com.example.ui.teacher.*
 import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +78,8 @@ fun IqraAppRoot() {
   var isCheckingSession by remember { mutableStateOf(true) }
   var currentUserProfile by remember { mutableStateOf<UserProfile?>(null) }
   var sessionNotice by remember { mutableStateOf<String?>(null) }
+  var startupNetworkError by remember { mutableStateOf<String?>(null) }
+  var sessionRetryTrigger by remember { mutableIntStateOf(0) }
   var showRegistrationScreen by remember { mutableStateOf(false) }
 
   // Teacher navigation state
@@ -89,6 +96,28 @@ fun IqraAppRoot() {
   var showScenarioModal by remember { mutableStateOf(false) }
 
   val coroutineScope = rememberCoroutineScope()
+
+  // Common session invalidation and cleanup helper (FINAL FIX B1)
+  fun performForcedLogout(notice: String? = "Akun tidak lagi aktif atau telah dihapus. Silakan login kembali.") {
+    authRepository.signOut()
+    currentUserProfile = null
+    sessionNotice = notice
+    // Clear user-specific teacher navigation
+    activeStudentDetailId = null
+    activeReportCardStudentId = null
+    teacherTab = TeacherTab.HOME
+    // Clear admin navigation & PDF preview
+    showPdfPreview = false
+    selectedPeriodIdForPdf = ""
+    adminTab = AdminTab.DASHBOARD
+    // Clear modals & overlays
+    showScenarioModal = false
+    showRegistrationScreen = false
+  }
+
+  fun performLogout() {
+    performForcedLogout(notice = null)
+  }
 
   // Android System Back Navigation Handler (FINAL FIX A1)
   val isTeacher = currentUserProfile != null && !currentUserProfile!!.isAdmin
@@ -131,40 +160,53 @@ fun IqraAppRoot() {
     }
   }
 
-  // 1. Session restore on startup (AC-07)
-  LaunchedEffect(Unit) {
+  // 1. Authoritative session restore on startup (AC-07 & FINAL FIX B1)
+  LaunchedEffect(sessionRetryTrigger) {
+    isCheckingSession = true
+    startupNetworkError = null
     try {
-      val restored = authRepository.restoreSession()
-      if (restored != null && restored.isActive) {
-        currentUserProfile = restored
-      } else {
-        currentUserProfile = null
+      when (val res = authRepository.restoreSessionDetailed()) {
+        is SessionRestoreResult.Success -> {
+          currentUserProfile = res.profile
+          startupNetworkError = null
+        }
+        is SessionRestoreResult.InvalidAccount -> {
+          performForcedLogout(res.reason)
+        }
+        is SessionRestoreResult.InactiveProfile -> {
+          performForcedLogout(res.reason)
+        }
+        is SessionRestoreResult.NetworkError -> {
+          // DO NOT force logout on temporary network error!
+          startupNetworkError = res.message
+        }
+        is SessionRestoreResult.NoSession -> {
+          performForcedLogout(notice = null)
+        }
       }
-    } catch (_: Exception) {
-      currentUserProfile = null
+    } catch (e: Exception) {
+      if (e is kotlinx.coroutines.CancellationException) throw e
+      startupNetworkError = "Terjadi kendala jaringan saat memverifikasi sesi akun."
     } finally {
       isCheckingSession = false
     }
   }
 
-  // 2. Real-time Firestore Profile Observer (AC-08)
+  // 2. Real-time Firestore Profile Observer (AC-08 & FINAL FIX B1)
   val activeUid = currentUserProfile?.uid
   LaunchedEffect(activeUid) {
     if (activeUid != null) {
       userRepository.observeUserProfile(activeUid).collect { updatedProfile ->
         if (updatedProfile == null) {
-          authRepository.signOut()
-          currentUserProfile = null
-          sessionNotice = "Akun tidak lagi terdaftar dalam sistem. Sesi berakhir."
+          performForcedLogout("Akun tidak lagi terdaftar dalam sistem. Sesi berakhir.")
         } else if (!updatedProfile.isActive) {
-          authRepository.signOut()
-          currentUserProfile = null
-          sessionNotice = when {
+          val reason = when {
             updatedProfile.isInactive -> "Akun Anda telah dinonaktifkan oleh Administrator."
             updatedProfile.isRejected -> "Pendaftaran akun Anda tidak disetujui oleh Administrator."
             updatedProfile.isPending -> "Akun Anda sedang dalam status Menunggu Verifikasi."
             else -> "Status akun tidak aktif. Sesi diakhiri."
           }
+          performForcedLogout(reason)
         } else {
           currentUserProfile = updatedProfile
         }
@@ -172,15 +214,31 @@ fun IqraAppRoot() {
     }
   }
 
-  fun performLogout() {
-    authRepository.signOut()
-    currentUserProfile = null
-    activeStudentDetailId = null
-    activeReportCardStudentId = null
-    showPdfPreview = false
+  // 3. Lifecycle-aware Auth Revalidation on Foreground / ON_RESUME (FINAL FIX B1)
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        if (currentUserProfile != null) {
+          coroutineScope.launch {
+            val result = authRepository.validateCurrentFirebaseUser()
+            if (result.isInvalidAccount) {
+              performForcedLogout("Akun tidak lagi aktif atau telah dihapus. Silakan login kembali.")
+            } else if (result.isNoUser) {
+              performForcedLogout("Sesi autentikasi telah berakhir. Silakan login kembali.")
+            }
+            // Note: If result.isNetworkError, DO NOT force logout!
+          }
+        }
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+    }
   }
 
-  // 3. Splash / Session Checking Loading State
+  // 4. Splash / Session Checking Loading State
   if (isCheckingSession) {
     Box(
       modifier = Modifier
@@ -229,7 +287,92 @@ fun IqraAppRoot() {
     return
   }
 
-  // 4. If not logged in and not registering, show LoginScreen
+  // 5. Temporary network error on startup validation (Requirement 2 & 5: DO NOT force logout)
+  if (startupNetworkError != null && currentUserProfile == null) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(AppBackground)
+        .padding(24.dp),
+      contentAlignment = Alignment.Center
+    ) {
+      Card(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 420.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+      ) {
+        Column(
+          modifier = Modifier.padding(24.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+          Box(
+            modifier = Modifier
+              .size(56.dp)
+              .clip(CircleShape)
+              .background(Color(0xFFFEF3C7)),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = Icons.Default.WifiOff,
+              contentDescription = null,
+              tint = Color(0xFFD97706),
+              modifier = Modifier.size(28.dp)
+            )
+          }
+
+          Text(
+            text = "Koneksi Terputus",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+          )
+
+          Text(
+            text = startupNetworkError ?: "Tidak dapat memverifikasi status akun karena kendala jaringan. Sesi login Anda tetap aman.",
+            fontSize = 13.sp,
+            color = TextSecondary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            lineHeight = 18.sp
+          )
+
+          Button(
+            onClick = { sessionRetryTrigger++ },
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(46.dp)
+              .testTag("btn_retry_session"),
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            shape = RoundedCornerShape(10.dp)
+          ) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Coba Lagi", fontWeight = FontWeight.SemiBold)
+          }
+
+          OutlinedButton(
+            onClick = {
+              performForcedLogout(notice = null)
+              startupNetworkError = null
+            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(46.dp)
+              .testTag("btn_offline_to_login"),
+            shape = RoundedCornerShape(10.dp)
+          ) {
+            Text("Keluar ke Halaman Login", color = TextSecondary)
+          }
+        }
+      }
+    }
+    return
+  }
+
+  // 6. If not logged in and not registering, show LoginScreen
   if (currentUserProfile == null) {
     if (showRegistrationScreen) {
       TeacherRegistrationScreen(
@@ -263,6 +406,14 @@ fun IqraAppRoot() {
           authRepository = authRepository,
           onLoginSuccess = { profile ->
             sessionNotice = null
+            startupNetworkError = null
+            // Clear prior navigation state on new login
+            activeStudentDetailId = null
+            activeReportCardStudentId = null
+            showPdfPreview = false
+            selectedPeriodIdForPdf = ""
+            showScenarioModal = false
+            showRegistrationScreen = false
             currentUserProfile = profile
             if (profile.isAdmin) {
               adminTab = AdminTab.DASHBOARD
