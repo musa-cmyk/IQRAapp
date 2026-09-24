@@ -4,9 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -53,97 +54,117 @@ fun TeacherRegistrationScreen(
   ) {
     if (isSubmittedPending) {
       // Pending State Screen
-      Column(
+      val pendingScrollState = rememberScrollState()
+      Box(
         modifier = Modifier
           .fillMaxSize()
-          .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+          .statusBarsPadding()
+          .navigationBarsPadding(),
+        contentAlignment = Alignment.Center
       ) {
-        Box(
-          modifier = Modifier
-            .size(72.dp)
-            .background(Color(0xFFFEF3C7), CircleShape),
-          contentAlignment = Alignment.Center
-        ) {
-          Icon(
-            imageVector = Icons.Default.HourglassTop,
-            contentDescription = null,
-            tint = StatusPending,
-            modifier = Modifier.size(36.dp)
-          )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-          text = "Pendaftaran Berhasil!",
-          fontSize = 20.sp,
-          fontWeight = FontWeight.Bold,
-          color = TextPrimary
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-          text = "Akun Anda menunggu persetujuan Administrator.",
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-          color = IslamicGreenDark,
-          textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-          text = "Akun Anda sedang dalam proses verifikasi oleh Administrator Sekolah. Kami akan memberitahukan setelah pendaftaran Anda disetujui.",
-          fontSize = 13.sp,
-          color = TextSecondary,
-          textAlign = TextAlign.Center,
-          lineHeight = 18.sp
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Surface(
-          color = Color(0xFFF8FAF9),
-          shape = RoundedCornerShape(12.dp),
-          border = BorderStroke(1.dp, BorderSubtle),
-          modifier = Modifier.fillMaxWidth()
-        ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Nama Pendaftar: $name", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("NIP: $nip", fontSize = 12.sp, color = TextSecondary)
-            Text("Email: $email", fontSize = 12.sp, color = TextSecondary)
-            Text("No. WhatsApp: $phone", fontSize = 12.sp, color = TextSecondary)
-            Text("Peran yang Diminta: Pengajar (TEACHER)", fontSize = 12.sp, color = TextSecondary)
-            Text("Status Akun: MENUNGGU PERSETUJUAN (PENDING)", fontSize = 12.sp, color = StatusPending, fontWeight = FontWeight.Bold)
-          }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-          onClick = onSwitchToLogin,
-          colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
-          shape = RoundedCornerShape(10.dp),
+        Column(
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .testTag("btn_back_to_login_pending")
+            .widthIn(max = 480.dp)
+            .verticalScroll(pendingScrollState)
+            .padding(24.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center
         ) {
-          Text("Kembali ke Halaman Login", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Box(
+            modifier = Modifier
+              .size(72.dp)
+              .background(Color(0xFFFEF3C7), CircleShape),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = Icons.Default.HourglassTop,
+              contentDescription = null,
+              tint = StatusPending,
+              modifier = Modifier.size(36.dp)
+            )
+          }
+
+          Spacer(modifier = Modifier.height(20.dp))
+
+          Text(
+            text = "Pendaftaran Berhasil!",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+          )
+
+          Spacer(modifier = Modifier.height(8.dp))
+
+          Text(
+            text = "Akun Anda menunggu persetujuan Administrator.",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = IslamicGreenDark,
+            textAlign = TextAlign.Center
+          )
+
+          Spacer(modifier = Modifier.height(6.dp))
+
+          Text(
+            text = "Akun Anda sedang dalam proses verifikasi oleh Administrator Sekolah. Kami akan memberitahukan setelah pendaftaran Anda disetujui.",
+            fontSize = 13.sp,
+            color = TextSecondary,
+            textAlign = TextAlign.Center,
+            lineHeight = 18.sp
+          )
+
+          Spacer(modifier = Modifier.height(24.dp))
+
+          Surface(
+            color = Color(0xFFF8FAF9),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, BorderSubtle),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text("Nama Pendaftar: $name", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+              Text("NIP: $nip", fontSize = 12.sp, color = TextSecondary)
+              Text("Email: $email", fontSize = 12.sp, color = TextSecondary)
+              Text("No. WhatsApp: $phone", fontSize = 12.sp, color = TextSecondary)
+              Text("Peran yang Diminta: Pengajar (TEACHER)", fontSize = 12.sp, color = TextSecondary)
+              Text("Status Akun: MENUNGGU PERSETUJUAN (PENDING)", fontSize = 12.sp, color = StatusPending, fontWeight = FontWeight.Bold)
+            }
+          }
+
+          Spacer(modifier = Modifier.height(24.dp))
+
+          Button(
+            onClick = onSwitchToLogin,
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("btn_back_to_login_pending")
+          ) {
+            Text("Kembali ke Halaman Login", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          }
         }
       }
     } else {
-      LazyColumn(
+      val formScrollState = rememberScrollState()
+      Box(
         modifier = Modifier
           .fillMaxSize()
+          .statusBarsPadding()
+          .navigationBarsPadding()
           .imePadding(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentAlignment = Alignment.TopCenter
       ) {
-        item {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .verticalScroll(formScrollState)
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+          horizontalAlignment = Alignment.CenterHorizontally
+        ) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
@@ -162,9 +183,9 @@ fun TeacherRegistrationScreen(
             Text("Daftar Akun Pengajar", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             Text("IQRAapp • Monitoring Pembelajaran Qur'an", fontSize = 12.sp, color = TextSecondary)
           }
-        }
 
-        item {
+          Spacer(modifier = Modifier.height(8.dp))
+
           Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -345,6 +366,8 @@ fun TeacherRegistrationScreen(
               }
             }
           }
+
+          Spacer(modifier = Modifier.height(24.dp))
         }
       }
     }
