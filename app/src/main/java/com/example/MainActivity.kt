@@ -11,8 +11,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -299,13 +301,14 @@ fun IqraAppRoot() {
           ) {
             // App Brand with adaptive logo
             Row(
+              modifier = Modifier.weight(1f, fill = false),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp)
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
               Box(
                 modifier = Modifier
-                  .size(36.dp)
-                  .clip(RoundedCornerShape(9.dp))
+                  .size(34.dp)
+                  .clip(RoundedCornerShape(8.dp))
                   .background(Color(0xFF166534)),
                 contentAlignment = Alignment.Center
               ) {
@@ -313,7 +316,7 @@ fun IqraAppRoot() {
                   painter = painterResource(id = R.drawable.iqra_icon_1789912466269),
                   contentDescription = "Logo IQRAapp",
                   modifier = Modifier
-                    .size(28.dp)
+                    .size(26.dp)
                     .clip(RoundedCornerShape(6.dp)),
                   contentScale = ContentScale.Fit
                 )
@@ -321,31 +324,34 @@ fun IqraAppRoot() {
               Column {
                 Text(
                   text = "IQRAapp",
-                  fontSize = 17.sp,
+                  fontSize = 16.sp,
                   fontWeight = FontWeight.Bold,
                   color = TextPrimary
                 )
                 Text(
                   text = if (currentRole == UserRole.TEACHER) "Portal Guru & Tahsin" else "Portal Administrator",
                   fontSize = 10.sp,
-                  color = TextSecondary
+                  color = TextSecondary,
+                  maxLines = 1
                 )
               }
             }
 
-            // Top bar right actions: Role Indicator & Scenario Quick Guide & Logout
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Top bar right actions: Role Indicator & Scenario Quick Guide & Logout (spaced 10dp)
             Row(
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
+              horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
               // Role Badge (Informational only, no admin toggle in teacher screen!)
               Surface(
                 color = if (currentRole == UserRole.TEACHER) EmeraldLight else Color(0xFFF1F5F9),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, if (currentRole == UserRole.TEACHER) EmeraldBorder else BorderSubtle)
               ) {
                 Row(
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -377,7 +383,7 @@ fun IqraAppRoot() {
                     Icons.Default.Tune,
                     contentDescription = "Skenario Prototype",
                     tint = IslamicGreenDark,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                   )
                 }
               }
@@ -597,7 +603,10 @@ fun IqraAppRoot() {
       },
       text = {
         Column(
-          modifier = Modifier.heightIn(max = 440.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 420.dp)
+            .verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
           Text(
@@ -628,14 +637,14 @@ fun IqraAppRoot() {
                 showScenarioModal = false
               }
             },
-            Triple("4. Edit Catatan Setoran", "Koreksi rekaman tilawah di riwayat santri.") {
+            Triple("4. Edit Catatan Setoran", "Koreksi rekaman tilawah di riwayat siswa.") {
               if (currentUserProfile?.isTeacher == true) {
                 activeReportCardStudentId = null
                 activeStudentDetailId = "S1"
                 showScenarioModal = false
               }
             },
-            Triple("5. Pengisian Rapor Santri", "Aspek makhraj, tajwid, kelancaran & catatan.") {
+            Triple("5. Pengisian Rapor Siswa", "Aspek makhraj, tajwid, kelancaran & catatan.") {
               if (currentUserProfile?.isTeacher == true) {
                 activeStudentDetailId = null
                 activeReportCardStudentId = "S1"
