@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
@@ -86,6 +87,47 @@ fun IqraAppRoot() {
   var showScenarioModal by remember { mutableStateOf(false) }
 
   val coroutineScope = rememberCoroutineScope()
+
+  // Android System Back Navigation Handler (FINAL FIX A1)
+  val isTeacher = currentUserProfile != null && !currentUserProfile!!.isAdmin
+  val isAdmin = currentUserProfile != null && currentUserProfile!!.isAdmin
+
+  val canGoBack = when {
+    showScenarioModal -> true
+    activeReportCardStudentId != null -> true
+    activeStudentDetailId != null -> true
+    showPdfPreview -> true
+    showRegistrationScreen -> true
+    isTeacher && teacherTab != TeacherTab.HOME -> true
+    isAdmin && adminTab != AdminTab.DASHBOARD -> true
+    else -> false
+  }
+
+  BackHandler(enabled = canGoBack) {
+    when {
+      showScenarioModal -> {
+        showScenarioModal = false
+      }
+      activeReportCardStudentId != null -> {
+        activeReportCardStudentId = null
+      }
+      activeStudentDetailId != null -> {
+        activeStudentDetailId = null
+      }
+      showPdfPreview -> {
+        showPdfPreview = false
+      }
+      showRegistrationScreen -> {
+        showRegistrationScreen = false
+      }
+      isTeacher && teacherTab != TeacherTab.HOME -> {
+        teacherTab = TeacherTab.HOME
+      }
+      isAdmin && adminTab != AdminTab.DASHBOARD -> {
+        adminTab = AdminTab.DASHBOARD
+      }
+    }
+  }
 
   // 1. Session restore on startup (AC-07)
   LaunchedEffect(Unit) {
