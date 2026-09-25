@@ -24,6 +24,7 @@ import com.example.data.repository.GroupRepository
 import com.example.data.repository.PeriodRepository
 import com.example.data.repository.SetoranRepository
 import com.example.data.repository.StudentAssignmentRepository
+import com.example.data.repository.SubstituteRepository
 import com.example.data.user.UserRepository
 import com.example.model.Teacher
 import com.example.model.TeacherStatus
@@ -34,6 +35,8 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.StudentAvatar
 import com.example.ui.theme.*
 import com.example.util.DateUtils
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -46,7 +49,8 @@ fun AdminTeacherManagementScreen(
   periodRepository: PeriodRepository = remember { PeriodRepository() },
   groupRepository: GroupRepository = remember { GroupRepository() },
   studentAssignmentRepository: StudentAssignmentRepository = remember { StudentAssignmentRepository() },
-  setoranRepository: SetoranRepository = remember { SetoranRepository() }
+  setoranRepository: SetoranRepository = remember { SetoranRepository() },
+  substituteRepository: SubstituteRepository = remember { SubstituteRepository() }
 ) {
   var selectedTab by remember { mutableStateOf("Pending") }
   val coroutineScope = rememberCoroutineScope()
@@ -126,14 +130,37 @@ fun AdminTeacherManagementScreen(
   var rejectingTeacherTarget by remember { mutableStateOf<Teacher?>(null) }
   var rejectReason by remember { mutableStateOf("") }
 
-  // Substitute modal states
-  var subGroupName by remember { mutableStateOf("Tahsin 1A") }
-  var subMainTeacher by remember { mutableStateOf("Ustadz Ahmad Fauzi") }
-  var subReplacementTeacher by remember { mutableStateOf("Ustadz Farhan") }
-  var subStartDate by remember { mutableStateOf("21 Sep 2026") }
-  var subEndDate by remember { mutableStateOf("25 Sep 2026") }
-  var subReason by remember { mutableStateOf("Izin dinas luar kota") }
+  // Substitute modal states (empty defaults, no prototype strings)
+  var substituteTargetTeacher by remember { mutableStateOf<Teacher?>(null) }
+  var selectedGroupId by remember { mutableStateOf<String?>(null) }
+  var selectedSubstituteTeacherId by remember { mutableStateOf<String?>(null) }
+  var subStartDate by remember { mutableStateOf("") }
+  var subEndDate by remember { mutableStateOf("") }
+  var subReason by remember { mutableStateOf("") }
+  var isSubmittingSubstitute by remember { mutableStateOf(false) }
+  var substituteErrorMessage by remember { mutableStateOf<String?>(null) }
   var substituteSuccessMessage by remember { mutableStateOf<String?>(null) }
+
+  // Derive real active groups of the primary teacher for the active period
+  val targetTeacherActiveGroups = remember(allGroups, substituteTargetTeacher, periodId) {
+    val targetUid = substituteTargetTeacher?.id ?: ""
+    if (targetUid.isBlank() || periodId.isBlank()) emptyList()
+    else allGroups.filter {
+      it.primaryTeacherId == targetUid &&
+      it.periodId == periodId &&
+      it.status == GroupDocStatus.ACTIVE.name
+    }
+  }
+
+  // Derive eligible substitute teachers: role == TEACHER, status == ACTIVE, exclude primary teacher
+  val eligibleSubstituteTeachers = remember(firestoreTeachers, substituteTargetTeacher) {
+    val primaryId = substituteTargetTeacher?.id ?: ""
+    firestoreTeachers.filter { teacher ->
+      teacher.role.equals("TEACHER", ignoreCase = true) &&
+      teacher.status.equals("ACTIVE", ignoreCase = true) &&
+      teacher.uid != primaryId
+    }
+  }
 
   val filteredTeachers = when (selectedTab) {
     "Pending" -> teachers.filter { it.status == TeacherStatus.PENDING }
@@ -503,10 +530,17 @@ fun AdminTeacherManagementScreen(
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
               onClick = {
-                subMainTeacher = t.name
+                substituteTargetTeacher = t
+                selectedGroupId = null
+                selectedSubstituteTeacherId = null
+                subStartDate = ""
+                subEndDate = ""
+                subReason = ""
+                substituteErrorMessage = null
                 showSubstituteModal = true
               },
-              colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = IslamicGreenDark)
+              colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = IslamicGreenDark),
+              modifier = Modifier.testTag("btn_tetapkan_pengganti")
             ) {
               Text("Tetapkan Pengganti", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
@@ -543,92 +577,300 @@ fun AdminTeacherManagementScreen(
       )
     }
 
-    // Modal: Substitute Teacher Assignment (#29)
+    // Modal: Substitute Teacher Assignment (Real Firestore Integration)
     if (showSubstituteModal) {
+      var groupDropdownExpanded by remember { mutableStateOf(false) }
+      var substituteDropdownExpanded by remember { mutableStateOf(false) }
+      val selectedGroupName = targetTeacherActiveGroups.find { it.id == selectedGroupId }?.name ?: ""
+      val selectedSubstituteTeacher = eligibleSubstituteTeachers.find { it.uid == selectedSubstituteTeacherId }
+
       AlertDialog(
-        onDismissRequest = { showSubstituteModal = false },
+        onDismissRequest = {
+          showSubstituteModal = false
+          substituteTargetTeacher = null
+          selectedGroupId = null
+          selectedSubstituteTeacherId = null
+          subStartDate = ""
+          subEndDate = ""
+          subReason = ""
+          substituteErrorMessage = null
+        },
         title = {
           Text("Tetapkan Guru Pengganti", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Guru Utama (Real Teacher Name)
             OutlinedTextField(
-              value = subGroupName,
-              onValueChange = { subGroupName = it },
-              label = { Text("Kelompok") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-              value = subMainTeacher,
-              onValueChange = { subMainTeacher = it },
+              value = substituteTargetTeacher?.name ?: "",
+              onValueChange = {},
               label = { Text("Guru Utama") },
               readOnly = true,
-              modifier = Modifier.fillMaxWidth()
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("field_sub_main_teacher")
             )
 
-            OutlinedTextField(
-              value = subReplacementTeacher,
-              onValueChange = { subReplacementTeacher = it },
-              label = { Text("Guru Pengganti *") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth()
-            )
+            // Real Active Group Selection
+            if (targetTeacherActiveGroups.isEmpty()) {
+              Card(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("msg_no_active_groups"),
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+                border = BorderStroke(1.dp, Color(0xFFFECACA))
+              ) {
+                Row(
+                  modifier = Modifier.padding(10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                  Icon(Icons.Default.Warning, contentDescription = null, tint = StatusAlpha, modifier = Modifier.size(18.dp))
+                  Text(
+                    text = "Guru ini belum memiliki kelompok aktif.",
+                    color = StatusAlpha,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                  )
+                }
+              }
+            } else {
+              ExposedDropdownMenuBox(
+                expanded = groupDropdownExpanded,
+                onExpandedChange = { groupDropdownExpanded = it },
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                OutlinedTextField(
+                  value = selectedGroupName,
+                  onValueChange = {},
+                  readOnly = true,
+                  label = { Text("Kelompok Aktif *") },
+                  placeholder = { Text("Pilih kelompok") },
+                  trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupDropdownExpanded) },
+                  modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth()
+                    .testTag("dropdown_group_selection")
+                )
+                ExposedDropdownMenu(
+                  expanded = groupDropdownExpanded,
+                  onDismissRequest = { groupDropdownExpanded = false }
+                ) {
+                  targetTeacherActiveGroups.forEach { group ->
+                    DropdownMenuItem(
+                      text = { Text(text = group.name, fontWeight = FontWeight.SemiBold) },
+                      onClick = {
+                        selectedGroupId = group.id
+                        groupDropdownExpanded = false
+                        substituteErrorMessage = null
+                      },
+                      modifier = Modifier.testTag("group_option_${group.id}")
+                    )
+                  }
+                }
+              }
+            }
 
+            // Real Active Substitute Teacher Selection
+            ExposedDropdownMenuBox(
+              expanded = substituteDropdownExpanded,
+              onExpandedChange = { substituteDropdownExpanded = it },
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              OutlinedTextField(
+                value = selectedSubstituteTeacher?.name ?: "",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Guru Pengganti *") },
+                placeholder = { Text("Pilih guru pengganti aktif") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = substituteDropdownExpanded) },
+                modifier = Modifier
+                  .menuAnchor()
+                  .fillMaxWidth()
+                  .testTag("dropdown_substitute_teacher")
+              )
+              ExposedDropdownMenu(
+                expanded = substituteDropdownExpanded,
+                onDismissRequest = { substituteDropdownExpanded = false }
+              ) {
+                if (eligibleSubstituteTeachers.isEmpty()) {
+                  DropdownMenuItem(
+                    text = { Text("Tidak ada guru aktif lain yang memenuhi syarat", fontSize = 12.sp, color = TextMuted) },
+                    onClick = { substituteDropdownExpanded = false }
+                  )
+                } else {
+                  eligibleSubstituteTeachers.forEach { teacher ->
+                    DropdownMenuItem(
+                      text = {
+                        Column {
+                          Text(text = teacher.name, fontWeight = FontWeight.SemiBold)
+                          if (teacher.nip.isNotBlank() || teacher.email.isNotBlank()) {
+                            Text(
+                              text = listOf(teacher.nip, teacher.email).filter { it.isNotBlank() }.joinToString(" • "),
+                              fontSize = 11.sp,
+                              color = TextSecondary
+                            )
+                          }
+                        }
+                      },
+                      onClick = {
+                        selectedSubstituteTeacherId = teacher.uid
+                        substituteDropdownExpanded = false
+                        substituteErrorMessage = null
+                      },
+                      modifier = Modifier.testTag("substitute_option_${teacher.uid}")
+                    )
+                  }
+                }
+              }
+            }
+
+            // Start & End Dates
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
               OutlinedTextField(
                 value = subStartDate,
-                onValueChange = { subStartDate = it },
-                label = { Text("Mulai") },
+                onValueChange = {
+                  subStartDate = it
+                  substituteErrorMessage = null
+                },
+                label = { Text("Mulai *") },
+                placeholder = { Text("21 Sep 2026") },
                 singleLine = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                  .weight(1f)
+                  .testTag("field_sub_start_date")
               )
               OutlinedTextField(
                 value = subEndDate,
-                onValueChange = { subEndDate = it },
-                label = { Text("Selesai") },
+                onValueChange = {
+                  subEndDate = it
+                  substituteErrorMessage = null
+                },
+                label = { Text("Selesai *") },
+                placeholder = { Text("25 Sep 2026") },
                 singleLine = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                  .weight(1f)
+                  .testTag("field_sub_end_date")
               )
             }
 
+            // Reason
             OutlinedTextField(
               value = subReason,
               onValueChange = { subReason = it },
               label = { Text("Alasan / Catatan Administrasi") },
-              modifier = Modifier.fillMaxWidth(),
+              placeholder = { Text("Contoh: Izin dinas luar kota") },
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("field_sub_reason"),
               minLines = 2
             )
+
+            // Inline Error Message
+            if (substituteErrorMessage != null) {
+              Text(
+                text = substituteErrorMessage!!,
+                color = StatusAlpha,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+              )
+            }
           }
         },
         confirmButton = {
+          val canSubmit = !isSubmittingSubstitute &&
+            periodId.isNotBlank() &&
+            targetTeacherActiveGroups.isNotEmpty() &&
+            selectedGroupId != null &&
+            selectedSubstituteTeacherId != null &&
+            subStartDate.isNotBlank() &&
+            subEndDate.isNotBlank()
+
           Button(
             onClick = {
-              coroutineScope.launch {
-                auditRepository.logAudit(
-                  actorId = "Admin",
-                  actorRole = "ADMIN",
-                  action = "ASSIGN_SUBSTITUTE",
-                  entityType = "GROUP",
-                  entityId = "G1",
-                  details = "Menetapkan guru pengganti $subReplacementTeacher untuk $subMainTeacher. Alasan: $subReason"
-                )
+              val startDate = DateUtils.parseDateStrict(subStartDate)
+              val endDate = DateUtils.parseDateStrict(subEndDate)
+              if (startDate == null || endDate == null) {
+                substituteErrorMessage = "Format tanggal tidak valid. Contoh: 21 Sep 2026 atau 2026-09-21."
+                return@Button
               }
-              substituteSuccessMessage = "Guru pengganti $subReplacementTeacher berhasil ditetapkan untuk $subMainTeacher dan dicatat di Audit Log."
-              showSubstituteModal = false
-              selectedTeacherForDetail = null
+              if (endDate.before(startDate)) {
+                substituteErrorMessage = "Tanggal selesai harus sama atau setelah tanggal mulai."
+                return@Button
+              }
+              if (selectedGroupId.isNullOrBlank()) {
+                substituteErrorMessage = "Pilih kelompok aktif terlebih dahulu."
+                return@Button
+              }
+              if (selectedSubstituteTeacherId.isNullOrBlank()) {
+                substituteErrorMessage = "Pilih guru pengganti terlebih dahulu."
+                return@Button
+              }
+              if (selectedSubstituteTeacherId == substituteTargetTeacher?.id) {
+                substituteErrorMessage = "Guru pengganti tidak boleh sama dengan guru utama."
+                return@Button
+              }
+
+              isSubmittingSubstitute = true
+              substituteErrorMessage = null
+
+              coroutineScope.launch {
+                val authUid = FirebaseAuth.getInstance().currentUser?.uid ?: "Admin"
+                val result = substituteRepository.grantSubstituteAccess(
+                  groupId = selectedGroupId!!,
+                  substituteTeacherId = selectedSubstituteTeacherId!!,
+                  startAt = Timestamp(startDate),
+                  endAt = Timestamp(endDate),
+                  reason = subReason.trim().ifBlank { null },
+                  actorId = authUid
+                )
+                isSubmittingSubstitute = false
+                result.onSuccess {
+                  val subName = eligibleSubstituteTeachers.find { it.uid == selectedSubstituteTeacherId }?.name ?: "Guru Pengganti"
+                  val grpName = targetTeacherActiveGroups.find { it.id == selectedGroupId }?.name ?: "Kelompok"
+                  substituteSuccessMessage = "Guru pengganti $subName berhasil ditetapkan untuk $grpName."
+                  showSubstituteModal = false
+                  selectedTeacherForDetail = null
+                  substituteTargetTeacher = null
+                  selectedGroupId = null
+                  selectedSubstituteTeacherId = null
+                  subStartDate = ""
+                  subEndDate = ""
+                  subReason = ""
+                }.onFailure { err ->
+                  substituteErrorMessage = err.message ?: "Gagal menetapkan guru pengganti."
+                }
+              }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary)
+            enabled = canSubmit,
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            modifier = Modifier.testTag("btn_confirm_assign_substitute")
           ) {
-            Text("Tetapkan Guru Pengganti", fontWeight = FontWeight.Bold)
+            if (isSubmittingSubstitute) {
+              CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+              Text("Tetapkan Guru Pengganti", fontWeight = FontWeight.Bold)
+            }
           }
         },
         dismissButton = {
-          TextButton(onClick = { showSubstituteModal = false }) {
+          TextButton(
+            onClick = {
+              showSubstituteModal = false
+              substituteTargetTeacher = null
+              selectedGroupId = null
+              selectedSubstituteTeacherId = null
+              subStartDate = ""
+              subEndDate = ""
+              subReason = ""
+              substituteErrorMessage = null
+            }
+          ) {
             Text("Batal")
           }
         }

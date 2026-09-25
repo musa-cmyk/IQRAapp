@@ -2,9 +2,11 @@ package com.example.ui.admin
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -26,6 +28,24 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.StudentAvatar
 import com.example.ui.theme.*
 
+/**
+ * Computes dynamic, distinct, alphabetically sorted class filters from loaded students.
+ * Requirements:
+ * - Distinct class names
+ * - Ignore blank class names
+ * - Sorted naturally / alphabetically
+ * - "Semua" always first
+ * - If no students or classes, only ["Semua"]
+ */
+fun computeDynamicClassFilters(students: List<StudentDocument>): List<String> {
+  val distinctClasses = students
+    .map { it.className.trim() }
+    .filter { it.isNotBlank() }
+    .distinct()
+    .sortedWith(String.CASE_INSENSITIVE_ORDER)
+  return listOf("Semua") + distinctClasses
+}
+
 @Composable
 fun AdminStudentManagementScreen(
   modifier: Modifier = Modifier,
@@ -42,10 +62,28 @@ fun AdminStudentManagementScreen(
   var showCreateModal by remember { mutableStateOf(false) }
   var editingStudentTarget by remember { mutableStateOf<StudentDocument?>(null) }
 
-  // Form states
+  // Form states - class starts empty, no automatic class assignment
   var studentNameInput by remember { mutableStateOf("") }
-  var studentClassInput by remember { mutableStateOf("1A") }
+  var studentClassInput by remember { mutableStateOf("") }
   var studentNumberInput by remember { mutableStateOf("") }
+
+  // Dynamic class filter computation from loaded students
+  val currentStudents = when (val state = studentsState) {
+    is UiState.Success -> state.data
+    else -> emptyList()
+  }
+
+  val classFilters = remember(currentStudents) {
+    computeDynamicClassFilters(currentStudents)
+  }
+
+  // Filter state safety: If selectedClassFilter refers to a class that no longer exists after student data changes,
+  // automatically reset selectedClassFilter to "Semua"
+  LaunchedEffect(classFilters) {
+    if (selectedClassFilter != "Semua" && !classFilters.contains(selectedClassFilter)) {
+      selectedClassFilter = "Semua"
+    }
+  }
 
   Box(
     modifier = modifier
@@ -81,7 +119,7 @@ fun AdminStudentManagementScreen(
           Button(
             onClick = {
               studentNameInput = ""
-              studentClassInput = "1A"
+              studentClassInput = ""
               studentNumberInput = ""
               showCreateModal = true
             },
@@ -202,15 +240,18 @@ fun AdminStudentManagementScreen(
       // Filters
       item {
         Row(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-          listOf("Semua", "1A", "1B", "2A", "2B", "3A").forEach { cls ->
+          classFilters.forEach { cls ->
             val isSel = selectedClassFilter == cls
             FilterChip(
               selected = isSel,
               onClick = { selectedClassFilter = cls },
-              label = { Text("Kelas: $cls", fontSize = 11.sp) }
+              label = { Text(if (cls == "Semua") "Semua Kelas" else "Kelas: $cls", fontSize = 11.sp) },
+              modifier = Modifier.testTag("filter_class_$cls")
             )
           }
 
@@ -219,7 +260,8 @@ fun AdminStudentManagementScreen(
             FilterChip(
               selected = isSel,
               onClick = { selectedStatusFilter = st },
-              label = { Text(if (st == "Semua") "Semua Status" else st, fontSize = 11.sp) }
+              label = { Text(if (st == "Semua") "Semua Status" else st, fontSize = 11.sp) },
+              modifier = Modifier.testTag("filter_status_$st")
             )
           }
         }
@@ -247,7 +289,7 @@ fun AdminStudentManagementScreen(
               actionLabel = "Tambah Siswa",
               onAction = {
                 studentNameInput = ""
-                studentClassInput = "1A"
+                studentClassInput = ""
                 studentNumberInput = ""
                 showCreateModal = true
               }
@@ -400,7 +442,9 @@ fun AdminStudentManagementScreen(
               label = { Text("Kelas / Rombel *") },
               placeholder = { Text("Contoh: 1A, 2B") },
               singleLine = true,
-              modifier = Modifier.fillMaxWidth()
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_student_class")
             )
 
             OutlinedTextField(
@@ -429,7 +473,8 @@ fun AdminStudentManagementScreen(
               }
             },
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
-            enabled = studentNameInput.isNotBlank() && studentClassInput.isNotBlank()
+            enabled = studentNameInput.isNotBlank() && studentClassInput.isNotBlank(),
+            modifier = Modifier.testTag("btn_save_new_student")
           ) {
             Text("Simpan Siswa", fontWeight = FontWeight.Bold)
           }

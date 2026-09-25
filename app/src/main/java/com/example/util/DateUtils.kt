@@ -32,6 +32,31 @@ object DateUtils {
     return SimpleDateFormat("dd MMM", Locale("id", "ID")).format(timestamp.toDate())
   }
 
+  fun parseDateStrict(dateStr: String?): java.util.Date? {
+    if (dateStr.isNullOrBlank()) return null
+    val formats = listOf(
+      SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")),
+      SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")),
+      SimpleDateFormat("d MMM yyyy", Locale("id", "ID")),
+      SimpleDateFormat("d MMMM yyyy", Locale("id", "ID")),
+      SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()),
+      SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    )
+    for (fmt in formats) {
+      try {
+        fmt.isLenient = false
+        val parsed = fmt.parse(dateStr.trim())
+        if (parsed != null) return parsed
+      } catch (_: Exception) {}
+    }
+    return null
+  }
+
+  fun parseToTimestampStrict(dateStr: String?): Timestamp? {
+    val date = parseDateStrict(dateStr) ?: return null
+    return Timestamp(date)
+  }
+
   fun parseToTimestamp(dateStr: String): Timestamp {
     val formats = listOf(
       SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")),
