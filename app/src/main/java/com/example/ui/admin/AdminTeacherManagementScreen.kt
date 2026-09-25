@@ -363,12 +363,11 @@ fun AdminTeacherManagementScreen(
                       coroutineScope.launch {
                         userRepository.updateUserStatus(teacher.id, "ACTIVE")
                         auditRepository.logAudit(
-                          actorId = "Admin",
-                          actorRole = "ADMIN",
                           action = "APPROVE_TEACHER",
                           entityType = "USER",
                           entityId = teacher.id,
-                          details = "Menyetujui pendaftaran akun guru ${teacher.name}"
+                          details = "Menyetujui pendaftaran akun guru ${teacher.name}",
+                          actorRole = "ADMIN"
                         )
                       }
                     },
@@ -551,12 +550,11 @@ fun AdminTeacherManagementScreen(
                   coroutineScope.launch {
                     userRepository.updateUserStatus(t.id, "INACTIVE")
                     auditRepository.logAudit(
-                      actorId = "Admin",
-                      actorRole = "ADMIN",
                       action = "DEACTIVATE_TEACHER",
                       entityType = "USER",
                       entityId = t.id,
-                      details = "Menonaktifkan akun guru ${t.name}"
+                      details = "Menonaktifkan akun guru ${t.name}",
+                      actorRole = "ADMIN"
                     )
                   }
                   selectedTeacherForDetail = null
@@ -820,14 +818,18 @@ fun AdminTeacherManagementScreen(
               substituteErrorMessage = null
 
               coroutineScope.launch {
-                val authUid = FirebaseAuth.getInstance().currentUser?.uid ?: "Admin"
+                val currentAdminUid = FirebaseAuth.getInstance().currentUser?.uid
+                if (currentAdminUid.isNullOrBlank()) {
+                  isSubmittingSubstitute = false
+                  substituteErrorMessage = "Admin belum diautentikasi. Silakan masuk kembali."
+                  return@launch
+                }
                 val result = substituteRepository.grantSubstituteAccess(
                   groupId = selectedGroupId!!,
                   substituteTeacherId = selectedSubstituteTeacherId!!,
                   startAt = Timestamp(startDate),
                   endAt = Timestamp(endDate),
-                  reason = subReason.trim().ifBlank { null },
-                  actorId = authUid
+                  reason = subReason.trim().ifBlank { null }
                 )
                 isSubmittingSubstitute = false
                 result.onSuccess {
@@ -918,12 +920,11 @@ fun AdminTeacherManagementScreen(
                 coroutineScope.launch {
                   userRepository.updateUserStatus(targetTeacher.id, "REJECTED")
                   auditRepository.logAudit(
-                    actorId = "Admin",
-                    actorRole = "ADMIN",
                     action = "REJECT_TEACHER",
                     entityType = "USER",
                     entityId = targetTeacher.id,
-                    details = "Menolak pendaftaran guru ${targetTeacher.name}. Alasan: $reason"
+                    details = "Menolak pendaftaran guru ${targetTeacher.name}. Alasan: $reason",
+                    actorRole = "ADMIN"
                   )
                 }
                 substituteSuccessMessage = "Pendaftaran ${targetTeacher.name} telah ditolak dan dicatat di Audit Log."

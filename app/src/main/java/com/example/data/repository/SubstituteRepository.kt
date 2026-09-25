@@ -104,7 +104,13 @@ class SubstituteRepository(
     actorId: String? = null
   ): Result<String> = runCatching {
     require(endAt.seconds >= startAt.seconds) { "Waktu selesai penugasan pengganti harus setelah waktu mulai." }
-    val authoritativeAdmin = auth?.currentUser?.uid ?: actorId?.takeIf { it.isNotBlank() }
+    val authoritativeAdmin = auth?.currentUser?.uid
+      ?: actorId?.takeIf {
+        it.isNotBlank() &&
+        !it.equals("Admin", ignoreCase = true) &&
+        !it.equals("admin", ignoreCase = true) &&
+        !it.equals("system", ignoreCase = true)
+      }
       ?: throw IllegalStateException("Admin belum diautentikasi.")
 
     // 1. Fetch and authoritatively validate target group
@@ -231,7 +237,13 @@ class SubstituteRepository(
     substituteTeacherId: String,
     actorId: String? = null
   ): Result<Unit> = runCatching {
-    val authoritativeAdmin = auth?.currentUser?.uid ?: actorId?.takeIf { it.isNotBlank() }
+    val authoritativeAdmin = auth?.currentUser?.uid
+      ?: actorId?.takeIf {
+        it.isNotBlank() &&
+        !it.equals("Admin", ignoreCase = true) &&
+        !it.equals("admin", ignoreCase = true) &&
+        !it.equals("system", ignoreCase = true)
+      }
       ?: throw IllegalStateException("Admin belum diautentikasi.")
     val accessDocId = SubstituteAccessDocument.buildId(groupId, substituteTeacherId)
     val accessRef = accessCollection.document(accessDocId)

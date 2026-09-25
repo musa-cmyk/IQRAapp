@@ -87,7 +87,65 @@ fun AdminAuditLogScreen(
     }
 
     // Log list (#35)
-    if (filteredLogs.isEmpty()) {
+    if (uiState.errorMessage != null) {
+      item {
+        Card(
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("audit_error_card"),
+          shape = RoundedCornerShape(12.dp),
+          colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+          border = BorderStroke(1.dp, Color(0xFFFECACA))
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Icon(
+                Icons.Default.Warning,
+                contentDescription = null,
+                tint = StatusAlpha,
+                modifier = Modifier.size(20.dp)
+              )
+              Text(
+                text = "Gagal Memuat Jejak Audit",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = StatusAlpha
+              )
+            }
+            Text(
+              text = uiState.errorMessage ?: "Gagal memuat jejak audit. Silakan coba lagi.",
+              fontSize = 12.sp,
+              color = TextSecondary
+            )
+            TextButton(
+              onClick = { viewModel.retry() },
+              colors = ButtonDefaults.textButtonColors(contentColor = StatusAlpha),
+              contentPadding = PaddingValues(0.dp),
+              modifier = Modifier.testTag("btn_retry_audit")
+            ) {
+              Text("Coba Lagi", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+          }
+        }
+      }
+    } else if (uiState.isLoading) {
+      item {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          CircularProgressIndicator(color = IslamicGreenPrimary)
+        }
+      }
+    } else if (filteredLogs.isEmpty()) {
       item {
         EmptyStateCard(
           title = "Log Tidak Ditemukan",

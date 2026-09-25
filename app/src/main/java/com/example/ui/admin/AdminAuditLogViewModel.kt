@@ -45,16 +45,33 @@ class AdminAuditLogViewModel(
   private val _uiState = MutableStateFlow(AdminAuditLogUiState())
   val uiState: StateFlow<AdminAuditLogUiState> = _uiState.asStateFlow()
 
+  private var auditLogJob: kotlinx.coroutines.Job? = null
+
   init {
     loadAuditLogs()
   }
 
+  fun retry() {
+    loadAuditLogs()
+  }
+
   private fun loadAuditLogs() {
-    auditRepository.observeAuditLogs(limit = 100).onEach { logDocs ->
-      _uiState.value = _uiState.value.copy(
-        logs = logDocs,
-        isLoading = false
-      )
+    auditLogJob?.cancel()
+    _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+    auditLogJob = auditRepository.observeAuditLogs(limit = 100).onEach { result ->
+      result.onSuccess { logDocs ->
+        _uiState.value = _uiState.value.copy(
+          logs = logDocs,
+          isLoading = false,
+          errorMessage = null
+        )
+      }.onFailure { _ ->
+        _uiState.value = _uiState.value.copy(
+          logs = emptyList(),
+          isLoading = false,
+          errorMessage = "Gagal memuat jejak audit. Silakan coba lagi."
+        )
+      }
     }.launchIn(viewModelScope)
   }
 

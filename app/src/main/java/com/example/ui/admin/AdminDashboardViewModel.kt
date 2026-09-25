@@ -114,7 +114,8 @@ class AdminDashboardViewModel(
     }.launchIn(viewModelScope)
 
     // 4. Observe recent audit logs
-    auditRepository.observeAuditLogs(limit = 6).onEach { logs ->
+    auditRepository.observeAuditLogs(limit = 6).onEach { result ->
+      val logs = result.getOrElse { emptyList() }
       val mappedLogs = logs.map { doc ->
         AuditLogItem(
           id = doc.id,
