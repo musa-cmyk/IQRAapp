@@ -43,7 +43,8 @@ fun SetoranScreen(
   onNavigateToStudentDetail: (String) -> Unit,
   onNavigateToHome: () -> Unit,
   modifier: Modifier = Modifier,
-  viewModel: SetoranViewModel = viewModel()
+  teacherUid: String? = null,
+  viewModel: SetoranViewModel = viewModel(key = teacherUid ?: "teacher_setoran")
 ) {
   val activePeriod by viewModel.activePeriod.collectAsState()
   val accessibleGroups by viewModel.accessibleGroups.collectAsState()

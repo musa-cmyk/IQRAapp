@@ -29,7 +29,8 @@ import com.example.ui.theme.*
 fun KelompokSayaScreen(
   onNavigateToStudents: () -> Unit,
   modifier: Modifier = Modifier,
-  viewModel: TeacherGroupViewModel = viewModel()
+  teacherUid: String? = null,
+  viewModel: TeacherGroupViewModel = viewModel(key = teacherUid ?: "teacher_groups")
 ) {
   val activePeriodState by viewModel.activePeriodState.collectAsState()
   val groupsState by viewModel.groupsState.collectAsState()
@@ -220,7 +221,7 @@ fun KelompokSayaScreen(
             is UiState.Empty -> {
               item {
                 EmptyStateCard(
-                  title = "Anda belum memiliki Kelompok Tahsin",
+                  title = "Belum ada kelompok.",
                   description = "Buat kelompok belajar untuk mulai mengelola dan membimbing siswa tilawah Anda pada periode ini.",
                   actionLabel = "Buat Kelompok",
                   onAction = { showCreateModal = true }

@@ -66,7 +66,7 @@ class TeacherGroupViewModel(
           observeAllActiveAssignmentsInPeriod(period.id)
         ) { groups, assignments ->
           if (groups.isEmpty()) {
-            UiState.Empty("Anda belum memiliki Kelompok Tahsin pada periode ini.")
+            UiState.Empty("Belum ada kelompok.")
           } else {
             val countsByGroup = assignments.groupingBy { it.groupId }.eachCount()
             val result = groups.map { g ->

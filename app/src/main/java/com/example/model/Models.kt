@@ -72,17 +72,17 @@ data class Teacher(
   val name: String,
   val email: String,
   val status: TeacherStatus,
-  val registeredDate: String = "10 Jul 2026",
-  val groupsCount: Int = 2,
-  val studentsCount: Int = 24,
-  val setoranCount: Int = 184,
-  val activeDays: Int = 28,
-  val lastActivity: String = "Hari ini, 09:42",
-  val nip: String = "198509122010011005",
-  val phone: String = "0812-3456-7890",
-  val groupNames: List<String> = listOf("Tahsin 1A", "Tahsin 1B"),
+  val registeredDate: String = "",
+  val groupsCount: Int = 0,
+  val studentsCount: Int = 0,
+  val setoranCount: Int = 0,
+  val activeDays: Int = 0,
+  val lastActivity: String = "",
+  val nip: String = "",
+  val phone: String = "",
+  val groupNames: List<String> = emptyList(),
   val hasSubstitute: Boolean = false,
-  val substituteName: String = "Ustadz Farhan",
+  val substituteName: String = "",
   val substituteInfo: String? = null
 ) {
   val totalStudents: Int get() = studentsCount
@@ -93,13 +93,13 @@ data class Teacher(
 }
 
 data class Group(
-  val id: String,
-  val name: String,
-  val studentCount: Int,
-  val period: String,
+  val id: String = "",
+  val name: String = "",
+  val studentCount: Int = 0,
+  val period: String = "",
   val status: String = "Aktif",
-  val teacherId: String = "T1",
-  val teacherName: String = "Ustadz Ahmad"
+  val teacherId: String = "",
+  val teacherName: String = ""
 )
 
 data class AttendanceStats(

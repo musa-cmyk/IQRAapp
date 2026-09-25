@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     setContent {
       MyApplicationTheme {
-        IqraAppRoot()
+        IqraAppRoot(onClearViewModelStore = { viewModelStore.clear() })
       }
     }
   }
@@ -70,7 +70,9 @@ enum class AdminTab {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IqraAppRoot() {
+fun IqraAppRoot(
+  onClearViewModelStore: () -> Unit = {}
+) {
   val authRepository = remember { AuthRepository() }
   val userRepository = remember { UserRepository() }
 
@@ -97,8 +99,9 @@ fun IqraAppRoot() {
 
   val coroutineScope = rememberCoroutineScope()
 
-  // Common session invalidation and cleanup helper (FINAL FIX B1)
+  // Common session invalidation and cleanup helper (FINAL FIX B1 & B2a)
   fun performForcedLogout(notice: String? = "Akun tidak lagi aktif atau telah dihapus. Silakan login kembali.") {
+    onClearViewModelStore()
     authRepository.signOut()
     currentUserProfile = null
     sessionNotice = notice
@@ -674,39 +677,46 @@ fun IqraAppRoot() {
         .padding(paddingValues)
     ) {
       if (currentRole == UserRole.TEACHER) {
-        if (activeReportCardStudentId != null) {
-          TeacherReportCardScreen(
-            studentId = activeReportCardStudentId!!,
-            onBack = { activeReportCardStudentId = null }
-          )
-        } else if (activeStudentDetailId != null) {
-          StudentDetailScreen(
-            studentId = activeStudentDetailId!!,
-            onBack = { activeStudentDetailId = null },
-            onNavigateToReportCard = { activeReportCardStudentId = it }
-          )
-        } else {
-          when (teacherTab) {
-            TeacherTab.HOME -> TeacherHomeScreen(
-              onNavigateToSetoran = { teacherTab = TeacherTab.SETORAN },
-              onNavigateToStudentDetail = { activeStudentDetailId = it },
-              onNavigateToMaterials = { teacherTab = TeacherTab.MATERI },
-              onNavigateToGroups = { teacherTab = TeacherTab.KELOMPOK },
-              onNavigateToStudents = { teacherTab = TeacherTab.SISWA },
-              onLogout = { performLogout() }
+        key(currentUserProfile?.uid) {
+          if (activeReportCardStudentId != null) {
+            TeacherReportCardScreen(
+              studentId = activeReportCardStudentId!!,
+              onBack = { activeReportCardStudentId = null }
             )
-            TeacherTab.SETORAN -> SetoranScreen(
-              onNavigateToStudentDetail = { activeStudentDetailId = it },
-              onNavigateToHome = { teacherTab = TeacherTab.HOME }
+          } else if (activeStudentDetailId != null) {
+            StudentDetailScreen(
+              studentId = activeStudentDetailId!!,
+              onBack = { activeStudentDetailId = null },
+              onNavigateToReportCard = { activeReportCardStudentId = it }
             )
-            TeacherTab.KELOMPOK -> KelompokSayaScreen(
-              onNavigateToStudents = { teacherTab = TeacherTab.SISWA }
-            )
-            TeacherTab.SISWA -> SiswaSayaScreen(
-              onNavigateToStudentDetail = { activeStudentDetailId = it },
-              onNavigateToSetoran = { teacherTab = TeacherTab.SETORAN }
-            )
-            TeacherTab.MATERI -> TeacherMaterialScreen()
+          } else {
+            val teacherUid = currentUserProfile?.uid
+            when (teacherTab) {
+              TeacherTab.HOME -> TeacherHomeScreen(
+                onNavigateToSetoran = { teacherTab = TeacherTab.SETORAN },
+                onNavigateToStudentDetail = { activeStudentDetailId = it },
+                onNavigateToMaterials = { teacherTab = TeacherTab.MATERI },
+                onNavigateToGroups = { teacherTab = TeacherTab.KELOMPOK },
+                onNavigateToStudents = { teacherTab = TeacherTab.SISWA },
+                onLogout = { performLogout() },
+                teacherUid = teacherUid
+              )
+              TeacherTab.SETORAN -> SetoranScreen(
+                onNavigateToStudentDetail = { activeStudentDetailId = it },
+                onNavigateToHome = { teacherTab = TeacherTab.HOME },
+                teacherUid = teacherUid
+              )
+              TeacherTab.KELOMPOK -> KelompokSayaScreen(
+                onNavigateToStudents = { teacherTab = TeacherTab.SISWA },
+                teacherUid = teacherUid
+              )
+              TeacherTab.SISWA -> SiswaSayaScreen(
+                onNavigateToStudentDetail = { activeStudentDetailId = it },
+                onNavigateToSetoran = { teacherTab = TeacherTab.SETORAN },
+                teacherUid = teacherUid
+              )
+              TeacherTab.MATERI -> TeacherMaterialScreen()
+            }
           }
         }
       } else {

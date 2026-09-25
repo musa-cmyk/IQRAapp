@@ -30,7 +30,8 @@ fun SiswaSayaScreen(
   onNavigateToStudentDetail: (String) -> Unit,
   onNavigateToSetoran: () -> Unit,
   modifier: Modifier = Modifier,
-  viewModel: TeacherStudentsViewModel = viewModel()
+  teacherUid: String? = null,
+  viewModel: TeacherStudentsViewModel = viewModel(key = teacherUid ?: "teacher_students")
 ) {
   val activePeriodState by viewModel.activePeriodState.collectAsState()
   val studentsState by viewModel.studentsState.collectAsState()
@@ -169,7 +170,7 @@ fun SiswaSayaScreen(
           is UiState.Empty -> {
             item {
               EmptyStateCard(
-                title = "Belum Ada Siswa Bimbingan",
+                title = "Belum ada siswa bimbingan.",
                 description = sState.message.ifBlank { "Anda belum memiliki siswa aktif dalam bimbingan pada periode ini. Silakan buka menu Kelompok untuk menambahkan siswa." }
               )
             }

@@ -35,9 +35,16 @@ fun TeacherHomeScreen(
   onNavigateToGroups: () -> Unit,
   onNavigateToStudents: () -> Unit,
   onLogout: () -> Unit = {},
-  viewModel: TeacherHomeViewModel = viewModel(),
+  teacherUid: String? = null,
+  viewModel: TeacherHomeViewModel = viewModel(key = teacherUid ?: "teacher_home"),
   modifier: Modifier = Modifier
 ) {
+  LaunchedEffect(teacherUid) {
+    if (teacherUid != null) {
+      viewModel.bindTeacher(teacherUid)
+    }
+  }
+
   val uiState by viewModel.uiState.collectAsState()
 
   LazyColumn(
@@ -359,7 +366,7 @@ fun TeacherHomeScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             Icon(Icons.Default.HistoryEdu, contentDescription = null, tint = TextMuted, modifier = Modifier.size(32.dp))
-            Text("Belum ada rekaman setoran pada periode ini", fontSize = 13.sp, color = TextSecondary)
+            Text("Belum ada aktivitas setoran.", fontSize = 13.sp, color = TextSecondary)
           }
         }
       }

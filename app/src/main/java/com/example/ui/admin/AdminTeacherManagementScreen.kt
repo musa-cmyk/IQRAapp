@@ -20,13 +20,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.repository.AuditRepository
+import com.example.data.repository.GroupRepository
+import com.example.data.repository.PeriodRepository
+import com.example.data.repository.SetoranRepository
+import com.example.data.repository.StudentAssignmentRepository
 import com.example.data.user.UserRepository
 import com.example.model.Teacher
 import com.example.model.TeacherStatus
+import com.example.model.firestore.AssignmentDocStatus
+import com.example.model.firestore.GroupDocStatus
 import com.example.ui.components.SimpleBarChart
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.StudentAvatar
 import com.example.ui.theme.*
+import com.example.util.DateUtils
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,14 +42,37 @@ import kotlinx.coroutines.launch
 fun AdminTeacherManagementScreen(
   modifier: Modifier = Modifier,
   userRepository: UserRepository = remember { UserRepository() },
-  auditRepository: AuditRepository = remember { AuditRepository() }
+  auditRepository: AuditRepository = remember { AuditRepository() },
+  periodRepository: PeriodRepository = remember { PeriodRepository() },
+  groupRepository: GroupRepository = remember { GroupRepository() },
+  studentAssignmentRepository: StudentAssignmentRepository = remember { StudentAssignmentRepository() },
+  setoranRepository: SetoranRepository = remember { SetoranRepository() }
 ) {
   var selectedTab by remember { mutableStateOf("Pending") }
   val coroutineScope = rememberCoroutineScope()
 
-  // Sync teachers registered in Firestore
+  // Real data sources
+  val activePeriod by periodRepository.observeActivePeriod().collectAsState(initial = null)
+  val periodId = activePeriod?.id ?: ""
+
+  val allGroups by remember(periodId) {
+    if (periodId.isNotBlank()) groupRepository.observeGroupsByPeriod(periodId)
+    else flowOf(emptyList())
+  }.collectAsState(initial = emptyList())
+
+  val allAssignments by remember(periodId) {
+    if (periodId.isNotBlank()) studentAssignmentRepository.observeAssignmentsByPeriod(periodId)
+    else flowOf(emptyList())
+  }.collectAsState(initial = emptyList())
+
+  val allRecords by remember(periodId) {
+    if (periodId.isNotBlank()) setoranRepository.observeRecordsByPeriod(periodId)
+    else flowOf(emptyList())
+  }.collectAsState(initial = emptyList())
+
+  // Sync teachers registered in Firestore and derive real stats
   val firestoreTeachers by userRepository.observeAllTeachers().collectAsState(initial = emptyList())
-  val teachers = remember(firestoreTeachers) {
+  val teachers = remember(firestoreTeachers, allGroups, allAssignments, allRecords) {
     firestoreTeachers.map { ft ->
       val mappedStatus = when (ft.status.uppercase()) {
         "ACTIVE" -> TeacherStatus.ACTIVE
@@ -50,19 +81,42 @@ fun AdminTeacherManagementScreen(
         "INACTIVE" -> TeacherStatus.INACTIVE
         else -> TeacherStatus.PENDING
       }
+
+      val teacherGroups = allGroups.filter {
+        it.primaryTeacherId == ft.uid && it.status == GroupDocStatus.ACTIVE.name
+      }
+      val teacherAssignments = allAssignments.filter {
+        it.primaryTeacherId == ft.uid && it.status == AssignmentDocStatus.ACTIVE.name
+      }
+      val teacherRecords = allRecords.filter { it.actualTeacherId == ft.uid }
+
+      val uniqueTeachingDays = teacherRecords
+        .mapNotNull { it.recordedAt?.let { ts -> DateUtils.formatDisplay(ts) } }
+        .filter { it != "-" }
+        .distinct()
+        .size
+
+      val lastRecord = teacherRecords.maxByOrNull { it.recordedAt?.seconds ?: 0L }
+      val lastActivityText = when {
+        mappedStatus == TeacherStatus.PENDING -> "Menunggu Verifikasi"
+        lastRecord?.recordedAt != null -> DateUtils.formatDateTime(lastRecord.recordedAt)
+        else -> "Belum ada"
+      }
+
       Teacher(
         id = ft.uid,
         name = ft.name.ifBlank { "Ustadz/ah" },
         email = ft.email,
         status = mappedStatus,
-        registeredDate = "Terdaftar",
-        groupsCount = 0,
-        studentsCount = 0,
-        setoranCount = 0,
-        activeDays = 0,
-        lastActivity = if (mappedStatus == TeacherStatus.PENDING) "Menunggu Verifikasi" else "Aktif",
+        registeredDate = DateUtils.formatDisplay(ft.createdAt).takeIf { it != "-" } ?: "Terdaftar",
+        groupsCount = teacherGroups.size,
+        studentsCount = teacherAssignments.size,
+        setoranCount = teacherRecords.size,
+        activeDays = uniqueTeachingDays,
+        lastActivity = lastActivityText,
         nip = ft.nip,
-        phone = ft.phone
+        phone = ft.phone,
+        groupNames = teacherGroups.map { it.name }
       )
     }
   }
@@ -233,8 +287,9 @@ fun AdminTeacherManagementScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
               ) {
+                val groupsText = if (teacher.groupNames.isEmpty()) "Belum ada" else teacher.groupNames.joinToString(", ")
                 Text(
-                  text = "Kelompok: ${teacher.groupNames.joinToString(", ")}",
+                  text = "Kelompok: $groupsText",
                   fontSize = 12.sp,
                   color = TextSecondary
                 )
@@ -366,7 +421,7 @@ fun AdminTeacherManagementScreen(
               }
               Column {
                 Text("Terakhir", fontSize = 11.sp, color = TextSecondary)
-                Text(t.lastActive, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(t.lastActive.ifBlank { "Belum ada" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
               }
             }
 
@@ -376,8 +431,9 @@ fun AdminTeacherManagementScreen(
               modifier = Modifier.fillMaxWidth()
             ) {
               Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val groupNamesText = if (t.groupNames.isEmpty()) "Belum ada" else t.groupNames.joinToString(", ")
                 Text(
-                  text = "Kelompok Bimbingan: ${t.groupNames.joinToString(", ")}",
+                  text = "Kelompok Bimbingan: $groupNamesText",
                   fontSize = 12.sp,
                   fontWeight = FontWeight.SemiBold,
                   color = IslamicGreenDark
@@ -390,11 +446,55 @@ fun AdminTeacherManagementScreen(
               }
             }
 
-            // Simple Activity bar chart inside detail
-            SimpleBarChart(
-              title = "Aktivitas 7 Hari Terakhir",
-              data = listOf("S" to 12, "S" to 15, "R" to 18, "K" to 14, "J" to 20, "S" to 8, "M" to 16)
-            )
+            // Real 7-day activity derived from setoran records where actualTeacherId == teacher UID
+            val teacherRecordsForSelected = remember(t.id, allRecords) {
+              allRecords.filter { it.actualTeacherId == t.id }
+            }
+
+            val sevenDaysActivity = remember(teacherRecordsForSelected) {
+              val dayFormat = java.text.SimpleDateFormat("EEE", java.util.Locale("id", "ID"))
+              val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+
+              (6 downTo 0).map { offset ->
+                val c = java.util.Calendar.getInstance()
+                c.add(java.util.Calendar.DAY_OF_YEAR, -offset)
+                val dayKey = dateFormat.format(c.time)
+                val label = dayFormat.format(c.time).take(1).uppercase()
+                val count = teacherRecordsForSelected.count { record ->
+                  record.recordedAt?.toDate()?.let { dateFormat.format(it) == dayKey } == true
+                }
+                label to count
+              }
+            }
+
+            val hasRealActivity = sevenDaysActivity.any { it.second > 0 }
+
+            if (hasRealActivity) {
+              SimpleBarChart(
+                title = "Aktivitas 7 Hari Terakhir",
+                data = sevenDaysActivity
+              )
+            } else {
+              Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAF9)),
+                border = BorderStroke(1.dp, BorderSubtle)
+              ) {
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(
+                    text = "Belum ada aktivitas mengajar.",
+                    fontSize = 13.sp,
+                    color = TextSecondary
+                  )
+                }
+              }
+            }
 
             // Reminder: NO ranking or performance score!
           }

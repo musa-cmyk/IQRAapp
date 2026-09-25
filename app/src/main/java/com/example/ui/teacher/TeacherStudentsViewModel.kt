@@ -53,7 +53,7 @@ class TeacherStudentsViewModel(
         ) { assignments, allStudents, groups ->
           val activeAssignments = assignments.filter { it.status == AssignmentDocStatus.ACTIVE.name }
           if (activeAssignments.isEmpty()) {
-            UiState.Empty("Belum ada siswa aktif dalam bimbingan Anda pada periode ini.")
+            UiState.Empty("Belum ada siswa bimbingan.")
           } else {
             val studentMap = allStudents.associateBy { it.id }
             val groupMap = groups.associateBy { it.id }
