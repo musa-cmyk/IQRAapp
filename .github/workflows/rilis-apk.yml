@@ -1,0 +1,104 @@
+name: "2. Rilis APK"
+
+# Membuat APK rilis yang sudah ditandatangani, siap dikirim ke guru.
+# Syarat: repo PRIVATE, secret KEYSTORE_BASE64, KEYSTORE_PASSWORD, dan GOOGLE_SERVICES_JSON sudah ada.
+# Nomor versi internal (versionCode) naik otomatis setiap kali workflow ini dijalankan.
+
+on:
+  workflow_dispatch:
+    inputs:
+      versi:
+        description: "Nomor versi yang dilihat pengguna, contoh 1.0, 1.1, 2.0"
+        required: true
+        default: "1.0"
+
+permissions:
+  contents: read
+
+jobs:
+  rilis:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pastikan repo private
+        if: ${{ github.event.repository.private != true }}
+        run: |
+          echo "::error::Repo masih PUBLIC. APK rilis tidak boleh bisa diunduh orang lain. Kunci repo dulu, lalu jalankan lagi."
+          exit 1
+
+      - name: Periksa format nomor versi
+        env:
+          VERSI: ${{ github.event.inputs.versi }}
+        run: |
+          if ! printf '%s' "$VERSI" | grep -Eq '^[0-9]+(\.[0-9]+){0,3}$'; then
+            echo "::error::Nomor versi harus berupa angka bertitik, contoh 1.0 atau 1.2.3"
+            exit 1
+          fi
+
+      - name: Periksa secret
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          missing=""
+          [ -z "$KS" ] && missing="$missing KEYSTORE_BASE64"
+          [ -z "$PW" ] && missing="$missing KEYSTORE_PASSWORD"
+          [ -z "$GS" ] && missing="$missing GOOGLE_SERVICES_JSON"
+          if [ -n "$missing" ]; then
+            echo "::error::Secret belum ada:$missing"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Siapkan google-services.json dan keystore
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          printf '%s' "$GS" > app/google-services.json
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/iqraapp-release.jks"
+
+      - name: Build APK rilis
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/iqraapp-release.jks
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: upload
+          VERSI: ${{ github.event.inputs.versi }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace \
+            -PappVersionCode=${{ github.run_number }} \
+            -PappVersionName="$VERSI"
+
+      - name: Pastikan APK sudah ditandatangani
+        id: apk
+        env:
+          VERSI: ${{ github.event.inputs.versi }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::APK bertanda tangan tidak ditemukan (yang ada mungkin app-release-unsigned.apk). Periksa secret keystore."
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          mkdir -p dist
+          cp "$APK" "dist/IQRAapp-v${VERSI}-build${{ github.run_number }}.apk"
+          rm -f "$RUNNER_TEMP/iqraapp-release.jks" app/google-services.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IQRAapp-v${{ github.event.inputs.versi }}-build${{ github.run_number }}
+          path: dist/*.apk
+          retention-days: 30
+          if-no-files-found: error

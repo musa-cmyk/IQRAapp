@@ -33,8 +33,10 @@ android {
     applicationId = "com.musa.iqraapp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // Bisa diisi dari luar: ./gradlew assembleRelease -PappVersionCode=5 -PappVersionName=1.2
+    // (dipakai workflow "Rilis APK" di GitHub Actions).
+    versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+    versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
