@@ -45,7 +45,6 @@ fun LoginScreen(
   val context = LocalContext.current
   val savedLogin = remember { SavedLoginManager(context) }
 
-  var selectedRoleTab by remember { mutableStateOf("GURU") } // Visual contextual tab only
   var email by remember { mutableStateOf(savedLogin.lastEmail) }
   var password by remember { mutableStateOf("") }
   var isPasswordVisible by remember { mutableStateOf(false) }
@@ -121,86 +120,6 @@ fun LoginScreen(
 
       Spacer(modifier = Modifier.height(24.dp))
 
-      // Contextual Role Tab (Visual only: actual authorization is strictly determined by Firestore)
-      Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9))
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(4.dp),
-          horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          Box(
-            modifier = Modifier
-              .weight(1f)
-              .height(42.dp)
-              .clip(RoundedCornerShape(8.dp))
-              .background(if (selectedRoleTab == "GURU") IslamicGreenPrimary else Color.Transparent)
-              .clickable(enabled = !isLoading) {
-                selectedRoleTab = "GURU"
-                errorMessage = null
-              }
-              .testTag("tab_login_guru"),
-            contentAlignment = Alignment.Center
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-              Icon(
-                Icons.Default.School,
-                contentDescription = null,
-                tint = if (selectedRoleTab == "GURU") Color.White else TextSecondary,
-                modifier = Modifier.size(18.dp)
-              )
-              Text(
-                text = "Pengajar / Guru",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selectedRoleTab == "GURU") Color.White else TextSecondary
-              )
-            }
-          }
-
-          Box(
-            modifier = Modifier
-              .weight(1f)
-              .height(42.dp)
-              .clip(RoundedCornerShape(8.dp))
-              .background(if (selectedRoleTab == "ADMIN") IslamicGreenPrimary else Color.Transparent)
-              .clickable(enabled = !isLoading) {
-                selectedRoleTab = "ADMIN"
-                errorMessage = null
-              }
-              .testTag("tab_login_admin"),
-            contentAlignment = Alignment.Center
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-              Icon(
-                Icons.Default.AdminPanelSettings,
-                contentDescription = null,
-                tint = if (selectedRoleTab == "ADMIN") Color.White else TextSecondary,
-                modifier = Modifier.size(18.dp)
-              )
-              Text(
-                text = "Administrator",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selectedRoleTab == "ADMIN") Color.White else TextSecondary
-              )
-            }
-          }
-        }
-      }
-
-      Spacer(modifier = Modifier.height(20.dp))
-
       // Login Card
       Card(
         modifier = Modifier.fillMaxWidth(),
@@ -213,10 +132,16 @@ fun LoginScreen(
           verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
           Text(
-            text = if (selectedRoleTab == "GURU") "Masuk Portal Pengajar" else "Masuk Portal Administrator",
+            text = "Masuk ke IQRAapp",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
+          )
+          Text(
+            text = "Untuk guru dan admin. Halaman yang terbuka menyesuaikan peran akun Anda.",
+            fontSize = 12.sp,
+            color = TextSecondary,
+            modifier = Modifier.offset(y = (-8).dp)
           )
 
           if (errorMessage != null) {
@@ -245,7 +170,7 @@ fun LoginScreen(
               errorMessage = null
             },
             label = { Text("Alamat Email") },
-            placeholder = { Text(if (selectedRoleTab == "GURU") "guru@sekolah.sch.id" else "admin@sekolah.sch.id") },
+            placeholder = { Text("nama@sekolah.sch.id") },
             leadingIcon = {
               Icon(Icons.Outlined.Email, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
             },
@@ -285,46 +210,45 @@ fun LoginScreen(
               .testTag("input_login_password")
           )
 
-          // Tautan lupa kata sandi
-          Text(
-            text = "Lupa kata sandi?",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = IslamicGreenPrimary,
-            modifier = Modifier
-              .align(Alignment.End)
-              .clickable(enabled = !isLoading) {
-                resetEmail = email.trim()
-                resetError = null
-                resetSuccess = null
-                showResetDialog = true
-              }
-              .padding(vertical = 4.dp)
-              .testTag("btn_forgot_password")
-          )
-
-          // Simpan login di perangkat
+          // Simpan login (kiri) + Lupa kata sandi (kanan) dalam satu baris
           Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable(enabled = !isLoading) { rememberLogin = !rememberLogin }
-              .testTag("chk_remember_login")
+            modifier = Modifier.fillMaxWidth().offset(y = (-6).dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
           ) {
-            Checkbox(
-              checked = rememberLogin,
-              onCheckedChange = { rememberLogin = it },
-              enabled = !isLoading,
-              colors = CheckboxDefaults.colors(checkedColor = IslamicGreenPrimary)
-            )
-            Column {
-              Text("Simpan login di perangkat ini", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-              Text(
-                "Email diingat; kata sandi disimpan aman di Google Password Manager.",
-                fontSize = 11.sp,
-                color = TextSecondary
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(enabled = !isLoading) { rememberLogin = !rememberLogin }
+                .padding(end = 6.dp)
+                .testTag("chk_remember_login")
+            ) {
+              Checkbox(
+                checked = rememberLogin,
+                onCheckedChange = { rememberLogin = it },
+                enabled = !isLoading,
+                colors = CheckboxDefaults.colors(checkedColor = IslamicGreenPrimary),
+                modifier = Modifier.size(36.dp)
               )
+              Text("Simpan login", fontSize = 13.sp, color = TextPrimary)
             }
+            Text(
+              text = "Lupa kata sandi?",
+              fontSize = 13.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = IslamicGreenPrimary,
+              modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(enabled = !isLoading) {
+                  resetEmail = email.trim()
+                  resetError = null
+                  resetSuccess = null
+                  showResetDialog = true
+                }
+                .padding(vertical = 6.dp, horizontal = 4.dp)
+                .testTag("btn_forgot_password")
+            )
           }
 
           Spacer(modifier = Modifier.height(4.dp))
@@ -346,13 +270,7 @@ fun LoginScreen(
                     isLoading = false
                     val profile = result.data
 
-                    // Role validation:
-                    // If user tried to log in through the Admin tab, verify they actually have ADMIN role
-                    if (selectedRoleTab == "ADMIN" && !profile.isAdmin) {
-                      authRepository.signOut()
-                      errorMessage = "Akses ditolak. Akun Anda terdaftar sebagai Pengajar, bukan Administrator."
-                      return@launch
-                    }
+                    // Satu gerbang masuk: peran (Admin/Guru) ditentukan oleh profil di Firestore.
 
                     // Simpan login di perangkat (jika dicentang)
                     savedLogin.rememberLogin = rememberLogin
@@ -392,7 +310,7 @@ fun LoginScreen(
               )
             } else {
               Text(
-                text = if (selectedRoleTab == "GURU") "Masuk sebagai Guru" else "Masuk sebagai Administrator",
+                text = "Masuk",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
               )
