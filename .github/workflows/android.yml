@@ -40,6 +40,14 @@ jobs:
           JAVA_OPTS: "-Djava.awt.headless=true"
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      # Memastikan build rilis (R8/minify) bisa di-compile. APK-nya TIDAK ditandatangani
+      # dan TIDAK diunggah: APK rilis untuk guru dibuat di laptop developer.
+      - name: Check release build compiles (unsigned)
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:

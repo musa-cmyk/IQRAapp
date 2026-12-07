@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---------------------------------------------------------------------------
+# IQRAapp
+# ---------------------------------------------------------------------------
+# Model Firestore dibaca lewat refleksi (toObject). Nama field & constructor
+# kosongnya harus tetap ada, kalau tidak data akan kosong di build rilis.
+-keep class com.example.model.** { *; }
+-keepclassmembers class com.example.model.** { <init>(); }
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+
+# Simpan nomor baris agar laporan crash di build rilis tetap bisa dibaca.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
