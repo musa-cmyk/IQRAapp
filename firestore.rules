@@ -54,6 +54,70 @@ service cloud.firestore {
         request.time <= get(accessDocPath).data.endAt;
     }
 
+    // -------------------------------------------------------------------------
+    // LISENSI
+    // Dokumen appConfig/license hanya bisa diubah developer (Firebase Console /
+    // Admin SDK), tidak pernah dari aplikasi. Jika dokumen belum ada, lisensi
+    // dianggap aktif supaya rules ini aman di-deploy.
+    // status 'SUSPENDED' => pengguna masih bisa login & melihat data, tapi
+    // SEMUA penulisan data ditolak server.
+    // -------------------------------------------------------------------------
+    function licenseAllowsWrite() {
+      let licensePath = /databases/$(database)/documents/appConfig/license;
+      return !exists(licensePath) || get(licensePath).data.get('status', 'ACTIVE') != 'SUSPENDED';
+    }
+
+    // -------------------------------------------------------------------------
+    // VALIDASI ISI DATA
+    // -------------------------------------------------------------------------
+    function isOptionalString(d, key, maxLen) {
+      return d.get(key, null) == null || (d.get(key, null) is string && d.get(key, null).size() <= maxLen);
+    }
+
+    function isOptionalIntInRange(d, key, minVal, maxVal) {
+      return d.get(key, null) == null ||
+        (d.get(key, null) is int && d.get(key, null) >= minVal && d.get(key, null) <= maxVal);
+    }
+
+    function isValidSetoran(d) {
+      return d.get('attendance', null) in ['HADIR', 'IZIN', 'SAKIT', 'ALPHA'] &&
+        (d.get('learningType', null) == null || d.get('learningType', null) in ['IQRA', 'QURAN']) &&
+        (d.get('result', null) == null || d.get('result', null) in ['LANJUT', 'ULANG']) &&
+        isOptionalString(d, 'notes', 1000) &&
+        isOptionalString(d, 'quranSurah', 64) &&
+        isOptionalIntInRange(d, 'iqraLevel', 0, 10) &&
+        isOptionalIntInRange(d, 'iqraPage', 0, 200) &&
+        isOptionalIntInRange(d, 'quranJuz', 0, 30) &&
+        isOptionalIntInRange(d, 'quranAyatStart', 0, 300) &&
+        isOptionalIntInRange(d, 'quranAyatEnd', 0, 300) &&
+        isOptionalIntInRange(d, 'quranPage', 0, 700);
+    }
+
+    function isGrade(d, key) {
+      return d.get(key, 'A') in ['A', 'B', 'C', 'D'];
+    }
+
+    function isValidReportCard(d) {
+      return isGrade(d, 'makhraj') &&
+        isGrade(d, 'panjangPendek') &&
+        isGrade(d, 'kelancaranBaca') &&
+        isGrade(d, 'kefasihan') &&
+        d.get('status', 'DRAFT') in ['DRAFT', 'FINAL'] &&
+        isOptionalString(d, 'catatanGuru', 2000) &&
+        isOptionalIntInRange(d, 'attendanceHadir', 0, 1000) &&
+        isOptionalIntInRange(d, 'attendanceIzin', 0, 1000) &&
+        isOptionalIntInRange(d, 'attendanceSakit', 0, 1000) &&
+        isOptionalIntInRange(d, 'attendanceAlpha', 0, 1000);
+    }
+
+    function isValidTeacherRegistration(d) {
+      return d.keys().hasOnly(['uid', 'name', 'nip', 'email', 'phone', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        d.name is string && d.name.size() > 0 && d.name.size() <= 100 &&
+        d.nip is string && d.nip.size() > 0 && d.nip.size() <= 50 &&
+        d.email is string && d.email.size() <= 254 &&
+        d.phone is string && d.phone.size() > 0 && d.phone.size() <= 30;
+    }
+
     function hasCurrentAssignmentReadAccess(periodId, studentId) {
       let assignmentDocPath = /databases/$(database)/documents/studentAssignments/$(periodId + '_' + studentId);
       return exists(assignmentDocPath) &&
@@ -71,17 +135,22 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (request.auth.uid == userId || isActiveAdmin());
 
       allow create: if isAuthenticated() &&
+        licenseAllowsWrite() &&
         request.auth.uid == userId &&
+        isValidTeacherRegistration(request.resource.data) &&
         request.resource.data.uid == userId &&
         request.resource.data.role == 'TEACHER' &&
         request.resource.data.status == 'PENDING';
 
-      allow update: if isAuthenticated() && (
+      // Pengguna hanya boleh mengubah data profil dasarnya sendiri (bukan role/status/email).
+      allow update: if isAuthenticated() && licenseAllowsWrite() && (
         isActiveAdmin() ||
         (
           request.auth.uid == userId &&
-          request.resource.data.role == resource.data.role &&
-          request.resource.data.status == resource.data.status
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'nip', 'phone', 'updatedAt']) &&
+          isOptionalString(request.resource.data, 'name', 100) &&
+          isOptionalString(request.resource.data, 'nip', 50) &&
+          isOptionalString(request.resource.data, 'phone', 30)
         )
       );
 
@@ -89,11 +158,19 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 1b. APP CONFIG (lisensi) — baca saja dari aplikasi; tulis hanya oleh developer
+    // =========================================================================
+    match /appConfig/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // =========================================================================
     // 2. PERIODS COLLECTION
     // =========================================================================
     match /periods/{periodId} {
       allow read: if isActiveUser();
-      allow create, update, delete: if isActiveAdmin();
+      allow create, update, delete: if isActiveAdmin() && licenseAllowsWrite();
     }
 
     // =========================================================================
@@ -102,7 +179,7 @@ service cloud.firestore {
     // =========================================================================
     match /students/{studentId} {
       allow read: if isActiveUser();
-      allow create, update: if isActiveAdmin();
+      allow create, update: if isActiveAdmin() && licenseAllowsWrite();
       allow delete: if false;
     }
 
@@ -113,22 +190,22 @@ service cloud.firestore {
     match /groups/{groupId} {
       allow read: if isActiveUser();
 
-      allow create: if isActiveAdmin() || (
+      allow create: if licenseAllowsWrite() && (isActiveAdmin() || (
         isActiveTeacher() &&
         request.resource.data.primaryTeacherId == request.auth.uid &&
         request.resource.data.status == 'ACTIVE' &&
         isActivePeriod(request.resource.data.periodId)
-      );
+      ));
 
-      allow update: if isActiveAdmin() || (
+      allow update: if licenseAllowsWrite() && (isActiveAdmin() || (
         isActiveTeacher() &&
         resource.data.primaryTeacherId == request.auth.uid &&
         request.resource.data.primaryTeacherId == request.auth.uid &&
         request.resource.data.periodId == resource.data.periodId &&
         isActivePeriod(resource.data.periodId)
-      );
+      ));
 
-      allow delete: if isActiveAdmin();
+      allow delete: if isActiveAdmin() && licenseAllowsWrite();
     }
 
     // =========================================================================
@@ -143,7 +220,7 @@ service cloud.firestore {
     match /studentAssignments/{assignmentId} {
       allow read: if isActiveUser();
 
-      allow create: if isActiveAdmin() || (
+      allow create: if licenseAllowsWrite() && (isActiveAdmin() || (
         isActiveTeacher() &&
         assignmentId == request.resource.data.periodId + '_' + request.resource.data.studentId &&
         request.resource.data.primaryTeacherId == request.auth.uid &&
@@ -153,9 +230,9 @@ service cloud.firestore {
         getGroup(request.resource.data.groupId).primaryTeacherId == request.auth.uid &&
         getGroup(request.resource.data.groupId).periodId == request.resource.data.periodId &&
         getGroup(request.resource.data.groupId).status == 'ACTIVE'
-      );
+      ));
 
-      allow update: if isActiveAdmin() || (
+      allow update: if licenseAllowsWrite() && (isActiveAdmin() || (
         isActiveTeacher() &&
         resource.data.primaryTeacherId == request.auth.uid &&
         isActivePeriod(resource.data.periodId) &&
@@ -167,7 +244,7 @@ service cloud.firestore {
         request.resource.data.assignedAt == resource.data.assignedAt &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
         request.resource.data.status in ['ACTIVE', 'INACTIVE']
-      );
+      ));
 
       allow delete: if false;
     }
@@ -181,7 +258,7 @@ service cloud.firestore {
     match /studentAssignmentHistory/{historyId} {
       allow read: if isActiveUser();
 
-      allow create: if isActiveAdmin() || (
+      allow create: if licenseAllowsWrite() && (isActiveAdmin() || (
         isActiveTeacher() &&
         request.resource.data.actorId == request.auth.uid &&
         existsAfter(/databases/$(database)/documents/studentAssignments/$(request.resource.data.periodId + '_' + request.resource.data.studentId)) &&
@@ -198,10 +275,12 @@ service cloud.firestore {
           (
             request.resource.data.action == 'UNASSIGNED' &&
             request.resource.data.fromTeacherId == request.auth.uid &&
-            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).status == 'INACTIVE'
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).status == 'INACTIVE' &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.auth.uid &&
+            getAssignmentAfter(request.resource.data.periodId, request.resource.data.studentId).groupId == request.resource.data.fromGroupId
           )
         )
-      );
+      ));
 
       allow update, delete: if false;
     }
@@ -217,7 +296,7 @@ service cloud.firestore {
     match /substituteAccess/{accessId} {
       allow read: if isActiveUser();
 
-      allow create: if isActiveAdmin() &&
+      allow create: if licenseAllowsWrite() && isActiveAdmin() &&
         accessId == request.resource.data.groupId + '_' + request.resource.data.substituteTeacherId &&
         exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)) &&
         getGroup(request.resource.data.groupId).status == 'ACTIVE' &&
@@ -227,7 +306,7 @@ service cloud.firestore {
         isActivePeriod(request.resource.data.periodId) &&
         request.resource.data.startAt <= request.resource.data.endAt;
 
-      allow update: if isActiveAdmin() &&
+      allow update: if licenseAllowsWrite() && isActiveAdmin() &&
         request.resource.data.groupId == resource.data.groupId &&
         request.resource.data.substituteTeacherId == resource.data.substituteTeacherId &&
         request.resource.data.periodId == resource.data.periodId &&
@@ -243,7 +322,7 @@ service cloud.firestore {
     // =========================================================================
     match /substituteAssignments/{assignmentId} {
       allow read: if isActiveUser();
-      allow create: if isActiveAdmin() && request.resource.data.createdBy == request.auth.uid;
+      allow create: if licenseAllowsWrite() && isActiveAdmin() && request.resource.data.createdBy == request.auth.uid;
       allow update, delete: if false;
     }
 
@@ -264,7 +343,7 @@ service cloud.firestore {
         )
       );
 
-      allow create: if isActiveAdmin() || (
+      allow create: if licenseAllowsWrite() && isValidSetoran(request.resource.data) && (isActiveAdmin() || (
         isActiveTeacher() &&
         request.resource.data.actualTeacherId == request.auth.uid &&
         isActivePeriod(request.resource.data.periodId) &&
@@ -277,11 +356,14 @@ service cloud.firestore {
           request.resource.data.primaryTeacherId == request.auth.uid ||
           hasActiveSubstituteAccess(request.resource.data.groupId)
         )
-      );
+      ));
 
-      allow update: if isActiveAdmin() || (
+      // Guru hanya boleh mengedit setoran yang ia catat DAN siswanya masih dalam
+      // bimbingannya (guru utama aktif atau guru pengganti yang masih berlaku).
+      allow update: if licenseAllowsWrite() && isValidSetoran(request.resource.data) && (isActiveAdmin() || (
         isActiveTeacher() &&
         resource.data.actualTeacherId == request.auth.uid &&
+        hasCurrentAssignmentReadAccess(resource.data.periodId, resource.data.studentId) &&
         request.resource.data.actualTeacherId == resource.data.actualTeacherId &&
         request.resource.data.primaryTeacherId == resource.data.primaryTeacherId &&
         request.resource.data.groupId == resource.data.groupId &&
@@ -296,7 +378,7 @@ service cloud.firestore {
           'notes', 'isEdited', 'updatedAt'
         ]) &&
         isActivePeriod(resource.data.periodId)
-      );
+      ));
 
       allow delete: if false;
     }
@@ -317,7 +399,7 @@ service cloud.firestore {
         getAssignment(resource.data.periodId, resource.data.studentId).primaryTeacherId == request.auth.uid
       );
 
-      allow create: if isActiveAdmin() || (
+      allow create: if licenseAllowsWrite() && isValidReportCard(request.resource.data) && (isActiveAdmin() || (
         isActiveTeacher() &&
         reportId == request.resource.data.periodId + '_' + request.resource.data.studentId &&
         request.resource.data.teacherId == request.auth.uid &&
@@ -325,9 +407,9 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/studentAssignments/$(reportId)) &&
         getAssignment(request.resource.data.periodId, request.resource.data.studentId).status == 'ACTIVE' &&
         getAssignment(request.resource.data.periodId, request.resource.data.studentId).primaryTeacherId == request.auth.uid
-      );
+      ));
 
-      allow update: if isActiveAdmin() || (
+      allow update: if licenseAllowsWrite() && isValidReportCard(request.resource.data) && (isActiveAdmin() || (
         isActiveTeacher() &&
         resource.data.status == 'DRAFT' &&
         exists(/databases/$(database)/documents/studentAssignments/$(resource.data.periodId + '_' + resource.data.studentId)) &&
@@ -339,7 +421,7 @@ service cloud.firestore {
         request.resource.data.studentId == resource.data.studentId &&
         request.resource.data.createdAt == resource.data.createdAt &&
         isActivePeriod(resource.data.periodId)
-      );
+      ));
 
       allow delete: if false;
     }
@@ -350,15 +432,23 @@ service cloud.firestore {
     // =========================================================================
     match /materials/{materialId} {
       allow read: if isActiveAdmin() || (isActiveTeacher() && resource.data.status == 'PUBLISHED');
-      allow create, update, delete: if isActiveAdmin();
+      allow create, update, delete: if isActiveAdmin() && licenseAllowsWrite();
     }
 
     // =========================================================================
     // 12. AUDIT LOGS (Immutable Append-Only)
+    // Hanya admin aktif yang menulis audit (semua penulis audit di aplikasi adalah admin).
+    // actorId & actorRole harus milik penulis sebenarnya; waktu tidak boleh dimundurkan.
     // =========================================================================
     match /auditLogs/{auditId} {
       allow read: if isActiveAdmin();
-      allow create: if isActiveUser() && request.resource.data.actorId == request.auth.uid;
+      allow create: if isActiveAdmin() &&
+        licenseAllowsWrite() &&
+        request.resource.data.actorId == request.auth.uid &&
+        request.resource.data.get('actorRole', 'ADMIN') == 'ADMIN' &&
+        (request.resource.data.get('createdAt', null) == null || request.resource.data.createdAt == request.time) &&
+        (request.resource.data.get('timestamp', null) == null || request.resource.data.timestamp == request.time) &&
+        isOptionalString(request.resource.data, 'details', 2000);
       allow update, delete: if false;
     }
   }
