@@ -3,9 +3,10 @@
 APK yang dikirim ke guru **harus** APK rilis yang ditandatangani "stempel" (keystore) Anda.
 Semua langkah di bawah dilakukan lewat browser di GitHub.
 
-> **Syarat utama: repo harus PRIVATE.** Kedua tombol otomatis menolak berjalan jika repo publik,
-> supaya APK dan keystore tidak bisa diunduh orang lain.
-> Settings → General → paling bawah (*Danger Zone*) → **Change visibility** → **Private**.
+> **Hasil kedua tombol selalu dikunci kata sandi.** Keystore dan APK dibungkus arsip `.7z`
+> (AES-256) dengan kata sandi `KEYSTORE_PASSWORD`, sehingga tetap aman walaupun repo publik.
+> Untuk membukanya di Windows pasang **7-Zip** (gratis, 7-zip.org) atau WinRAR:
+> klik kanan file `.7z` → **7-Zip → Extract Here** → masukkan kata sandi.
 
 ---
 
@@ -25,7 +26,9 @@ Pastikan di halaman yang sama sudah ada secret `GOOGLE_SERVICES_JSON` (dipakai C
 2. Di menu kiri pilih **1. Buat Keystore (sekali saja)**.
 3. Klik **Run workflow** → **Run workflow** (tombol hijau).
 4. Tunggu ±1 menit sampai tanda centang hijau ✅. Klik baris hasilnya.
-5. Di bagian bawah (**Artifacts**) unduh **keystore-SIMPAN-BAIK-BAIK** (file .zip). Ekstrak, isinya:
+5. Di bagian bawah (**Artifacts**) unduh **keystore-SIMPAN-BAIK-BAIK** (file .zip).
+   Ekstrak .zip-nya (biasa), lalu ekstrak `keystore-IQRAapp.7z` dengan 7-Zip memakai
+   kata sandi `KEYSTORE_PASSWORD`. Isinya:
    - `iqraapp-release.jks` → **stempel aplikasi**.
    - `KEYSTORE_BASE64-tempel-ke-secret.txt` → teks panjang untuk langkah A3.
 
@@ -50,8 +53,9 @@ Tombol "Buat Keystore" sengaja **menolak** membuat stempel baru jika `KEYSTORE_B
 
 1. Tab **Actions** → menu kiri **2. Rilis APK** → **Run workflow**.
 2. Isi **Nomor versi** (contoh `1.0`, lalu `1.1`, `1.2`, … untuk rilis berikutnya) → **Run workflow**.
-3. Tunggu ±5–8 menit sampai ✅. Klik baris hasilnya, unduh APK di bagian **Artifacts**
-   (file .zip berisi `IQRAapp-v1.0-buildN.apk`). Artifact tersimpan 30 hari.
+3. Tunggu ±5–8 menit sampai ✅. Klik baris hasilnya, unduh di bagian **Artifacts**
+   (file .zip berisi `IQRAapp-v1.0-buildN.7z`). Ekstrak `.7z` dengan 7-Zip memakai kata sandi
+   `KEYSTORE_PASSWORD` → keluar file `.apk`. Artifact tersimpan 14 hari.
 4. **Uji dulu di HP Anda sendiri**: login sebagai admin dan guru, simpan setoran,
    buat rapor, buat PDF.
 5. Kirim file `.apk` ke guru (WhatsApp/Drive). Di HP guru perlu mengizinkan

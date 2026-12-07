@@ -1,7 +1,8 @@
 name: "2. Rilis APK"
 
 # Membuat APK rilis yang sudah ditandatangani, siap dikirim ke guru.
-# Syarat: repo PRIVATE, secret KEYSTORE_BASE64, KEYSTORE_PASSWORD, dan GOOGLE_SERVICES_JSON sudah ada.
+# Syarat: secret KEYSTORE_BASE64, KEYSTORE_PASSWORD, dan GOOGLE_SERVICES_JSON sudah ada.
+# APK dibungkus arsip .7z yang DIKUNCI dengan KEYSTORE_PASSWORD (aman walaupun repo publik).
 # Nomor versi internal (versionCode) naik otomatis setiap kali workflow ini dijalankan.
 
 on:
@@ -19,12 +20,6 @@ jobs:
   rilis:
     runs-on: ubuntu-latest
     steps:
-      - name: Pastikan repo private
-        if: ${{ github.event.repository.private != true }}
-        run: |
-          echo "::error::Repo masih PUBLIC. APK rilis tidak boleh bisa diunduh orang lain. Kunci repo dulu, lalu jalankan lagi."
-          exit 1
-
       - name: Periksa format nomor versi
         env:
           VERSI: ${{ github.event.inputs.versi }}
@@ -96,9 +91,22 @@ jobs:
           cp "$APK" "dist/IQRAapp-v${VERSI}-build${{ github.run_number }}.apk"
           rm -f "$RUNNER_TEMP/iqraapp-release.jks" app/google-services.json
 
+      - name: Kunci APK dengan kata sandi (arsip .7z AES-256)
+        env:
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSI: ${{ github.event.inputs.versi }}
+        run: |
+          command -v 7z >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full)
+          mkdir -p upload
+          cd dist
+          7z a -t7z -mhe=on -p"$PW" "../upload/IQRAapp-v${VERSI}-build${{ github.run_number }}.7z" *.apk > /dev/null
+          cd ..
+          rm -rf dist
+          ls -la upload
+
       - uses: actions/upload-artifact@v4
         with:
           name: IQRAapp-v${{ github.event.inputs.versi }}-build${{ github.run_number }}
-          path: dist/*.apk
-          retention-days: 30
+          path: upload/*.7z
+          retention-days: 14
           if-no-files-found: error
