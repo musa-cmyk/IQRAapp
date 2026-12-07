@@ -48,6 +48,13 @@ fun LoginScreen(
   var isLoading by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf<String?>(null) }
 
+  // Lupa kata sandi
+  var showResetDialog by remember { mutableStateOf(false) }
+  var resetEmail by remember { mutableStateOf("") }
+  var isSendingReset by remember { mutableStateOf(false) }
+  var resetError by remember { mutableStateOf<String?>(null) }
+  var resetSuccess by remember { mutableStateOf<String?>(null) }
+
   val coroutineScope = rememberCoroutineScope()
   val scrollState = rememberScrollState()
 
@@ -266,6 +273,24 @@ fun LoginScreen(
               .testTag("input_login_password")
           )
 
+          // Tautan lupa kata sandi
+          Text(
+            text = "Lupa kata sandi?",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = IslamicGreenPrimary,
+            modifier = Modifier
+              .align(Alignment.End)
+              .clickable(enabled = !isLoading) {
+                resetEmail = email.trim()
+                resetError = null
+                resetSuccess = null
+                showResetDialog = true
+              }
+              .padding(vertical = 4.dp)
+              .testTag("btn_forgot_password")
+          )
+
           Spacer(modifier = Modifier.height(4.dp))
 
           Button(
@@ -356,5 +381,74 @@ fun LoginScreen(
 
       Spacer(modifier = Modifier.height(16.dp))
     }
+  }
+
+  if (showResetDialog) {
+    AlertDialog(
+      onDismissRequest = { if (!isSendingReset) showResetDialog = false },
+      title = { Text("Atur Ulang Kata Sandi", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          if (resetSuccess != null) {
+            Text(resetSuccess!!, fontSize = 13.sp, color = TextPrimary)
+          } else {
+            Text(
+              "Masukkan email akun Anda. Kami akan mengirim link untuk membuat kata sandi baru.",
+              fontSize = 13.sp,
+              color = TextSecondary
+            )
+            OutlinedTextField(
+              value = resetEmail,
+              onValueChange = {
+                resetEmail = it
+                resetError = null
+              },
+              label = { Text("Email") },
+              singleLine = true,
+              enabled = !isSendingReset,
+              isError = resetError != null,
+              modifier = Modifier.fillMaxWidth().testTag("input_reset_email")
+            )
+            if (resetError != null) {
+              Text(resetError!!, fontSize = 12.sp, color = StatusAlpha)
+            }
+          }
+        }
+      },
+      confirmButton = {
+        if (resetSuccess != null) {
+          TextButton(onClick = { showResetDialog = false }) { Text("Tutup") }
+        } else {
+          Button(
+            onClick = {
+              coroutineScope.launch {
+                isSendingReset = true
+                resetError = null
+                when (val result = authRepository.sendPasswordReset(resetEmail)) {
+                  is AuthResult.Success -> resetSuccess = result.data
+                  is AuthResult.Error -> resetError = result.message
+                  else -> {}
+                }
+                isSendingReset = false
+              }
+            },
+            enabled = !isSendingReset,
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            modifier = Modifier.testTag("btn_send_reset")
+          ) {
+            if (isSendingReset) {
+              CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+              Text("Kirim Link")
+            }
+          }
+        }
+      },
+      dismissButton = {
+        if (resetSuccess == null) {
+          TextButton(onClick = { showResetDialog = false }, enabled = !isSendingReset) { Text("Batal") }
+        }
+      }
+    )
   }
 }

@@ -278,6 +278,35 @@ class AuthRepository(
     }
   }
 
+  /**
+   * Mengirim email "atur ulang kata sandi" dari Firebase Authentication.
+   * Demi keamanan, pesan sukses sama walaupun email tidak terdaftar
+   * (agar orang lain tidak bisa menebak email mana yang terdaftar).
+   */
+  suspend fun sendPasswordReset(email: String): AuthResult<String> {
+    val cleanEmail = email.trim()
+    if (cleanEmail.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+      return AuthResult.Error("Masukkan alamat email yang valid.")
+    }
+    val currentAuth = auth ?: return AuthResult.Error("Layanan autentikasi belum siap. Periksa konfigurasi perangkat.")
+    val successMessage =
+      "Jika email $cleanEmail terdaftar, link untuk membuat kata sandi baru sudah dikirim. " +
+        "Periksa kotak masuk dan folder Spam, lalu ikuti link tersebut."
+    return try {
+      currentAuth.setLanguageCode("id")
+      currentAuth.sendPasswordResetEmail(cleanEmail).await()
+      AuthResult.Success(successMessage)
+    } catch (e: Exception) {
+      if (e is kotlinx.coroutines.CancellationException) throw e
+      when (e) {
+        is FirebaseAuthInvalidUserException -> AuthResult.Success(successMessage)
+        is FirebaseNetworkException -> AuthResult.Error("Koneksi jaringan terputus. Pastikan perangkat terhubung ke internet.")
+        is FirebaseAuthInvalidCredentialsException -> AuthResult.Error("Format alamat email tidak valid.")
+        else -> AuthResult.Error("Gagal mengirim email atur ulang kata sandi. Coba lagi beberapa saat lagi.")
+      }
+    }
+  }
+
   fun signOut() {
     try {
       auth?.signOut()
