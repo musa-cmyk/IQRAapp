@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.auth.AuthRepository
 import com.example.data.auth.AuthResult
+import com.example.data.auth.SavedLoginManager
 import com.example.model.UserProfile
 import com.example.ui.theme.*
 import kotlinx.coroutines.launch
@@ -40,13 +42,21 @@ fun LoginScreen(
   modifier: Modifier = Modifier,
   authRepository: AuthRepository = remember { AuthRepository() }
 ) {
+  val context = LocalContext.current
+  val savedLogin = remember { SavedLoginManager(context) }
+
   var selectedRoleTab by remember { mutableStateOf("GURU") } // Visual contextual tab only
-  var email by remember { mutableStateOf("") }
+  var email by remember { mutableStateOf(savedLogin.lastEmail) }
   var password by remember { mutableStateOf("") }
   var isPasswordVisible by remember { mutableStateOf(false) }
 
   var isLoading by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf<String?>(null) }
+
+  // Simpan login di perangkat
+  var rememberLogin by remember { mutableStateOf(savedLogin.rememberLogin) }
+  var usedSavedCredential by remember { mutableStateOf(false) }
+  var isLoadingSaved by remember { mutableStateOf(false) }
 
   // Lupa kata sandi
   var showResetDialog by remember { mutableStateOf(false) }
@@ -231,6 +241,7 @@ fun LoginScreen(
             value = email,
             onValueChange = {
               email = it
+              usedSavedCredential = false
               errorMessage = null
             },
             label = { Text("Alamat Email") },
@@ -249,6 +260,7 @@ fun LoginScreen(
             value = password,
             onValueChange = {
               password = it
+              usedSavedCredential = false
               errorMessage = null
             },
             label = { Text("Kata Sandi") },
@@ -291,6 +303,30 @@ fun LoginScreen(
               .testTag("btn_forgot_password")
           )
 
+          // Simpan login di perangkat
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+              .fillMaxWidth()
+              .clickable(enabled = !isLoading) { rememberLogin = !rememberLogin }
+              .testTag("chk_remember_login")
+          ) {
+            Checkbox(
+              checked = rememberLogin,
+              onCheckedChange = { rememberLogin = it },
+              enabled = !isLoading,
+              colors = CheckboxDefaults.colors(checkedColor = IslamicGreenPrimary)
+            )
+            Column {
+              Text("Simpan login di perangkat ini", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+              Text(
+                "Email diingat; kata sandi disimpan aman di Google Password Manager.",
+                fontSize = 11.sp,
+                color = TextSecondary
+              )
+            }
+          }
+
           Spacer(modifier = Modifier.height(4.dp))
 
           Button(
@@ -316,6 +352,15 @@ fun LoginScreen(
                       authRepository.signOut()
                       errorMessage = "Akses ditolak. Akun Anda terdaftar sebagai Pengajar, bukan Administrator."
                       return@launch
+                    }
+
+                    // Simpan login di perangkat (jika dicentang)
+                    savedLogin.rememberLogin = rememberLogin
+                    if (rememberLogin) {
+                      savedLogin.rememberEmail(email)
+                      if (!usedSavedCredential) {
+                        savedLogin.offerToSavePassword(context, email, password)
+                      }
                     }
 
                     // Strict access granted by authoritative profile
@@ -351,6 +396,44 @@ fun LoginScreen(
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
               )
+            }
+          }
+
+          // Masuk dengan login tersimpan (Google Password Manager)
+          OutlinedButton(
+            onClick = {
+              coroutineScope.launch {
+                isLoadingSaved = true
+                errorMessage = null
+                when (val r = savedLogin.loadSavedPassword(context)) {
+                  is SavedLoginManager.LoadResult.Found -> {
+                    email = r.email
+                    password = r.password
+                    usedSavedCredential = true
+                  }
+                  SavedLoginManager.LoadResult.NoneSaved ->
+                    errorMessage = "Belum ada login tersimpan di perangkat ini. Masuk sekali dengan centang \"Simpan login\" aktif."
+                  SavedLoginManager.LoadResult.Cancelled -> {}
+                  is SavedLoginManager.LoadResult.Failed -> errorMessage = r.message
+                }
+                isLoadingSaved = false
+              }
+            },
+            enabled = !isLoading && !isLoadingSaved,
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenDark),
+            border = BorderStroke(1.dp, BorderSubtle),
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(44.dp)
+              .testTag("btn_use_saved_login")
+          ) {
+            if (isLoadingSaved) {
+              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = IslamicGreenPrimary)
+            } else {
+              Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Gunakan login tersimpan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
           }
         }

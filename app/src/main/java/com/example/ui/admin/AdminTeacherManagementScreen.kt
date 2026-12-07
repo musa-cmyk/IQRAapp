@@ -126,6 +126,9 @@ fun AdminTeacherManagementScreen(
   }
 
   var selectedTeacherForDetail by remember { mutableStateOf<Teacher?>(null) }
+  var promoteAdminTarget by remember { mutableStateOf<Teacher?>(null) }
+  var isPromotingAdmin by remember { mutableStateOf(false) }
+  var promoteAdminError by remember { mutableStateOf<String?>(null) }
   var showSubstituteModal by remember { mutableStateOf(false) }
   var rejectingTeacherTarget by remember { mutableStateOf<Teacher?>(null) }
   var rejectReason by remember { mutableStateOf("") }
@@ -522,6 +525,30 @@ fun AdminTeacherManagementScreen(
               }
             }
 
+            // Akses administrator (hanya untuk guru aktif)
+            if (t.status == TeacherStatus.ACTIVE) {
+              Divider()
+              Text("Akses Administrator", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+              Text(
+                "Jadikan guru ini Admin agar bisa mengelola guru, siswa, periode, materi, dan laporan.",
+                fontSize = 12.sp,
+                color = TextSecondary
+              )
+              OutlinedButton(
+                onClick = {
+                  promoteAdminError = null
+                  promoteAdminTarget = t
+                },
+                modifier = Modifier.fillMaxWidth().testTag("btn_jadikan_admin"),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenDark),
+                border = BorderStroke(1.dp, IslamicGreenPrimary)
+              ) {
+                Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Jadikan Admin", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+              }
+            }
+
             // Reminder: NO ranking or performance score!
           }
         },
@@ -571,6 +598,70 @@ fun AdminTeacherManagementScreen(
           TextButton(onClick = { selectedTeacherForDetail = null }) {
             Text("Tutup")
           }
+        }
+      )
+    }
+
+    // Konfirmasi: Jadikan Admin
+    if (promoteAdminTarget != null) {
+      val target = promoteAdminTarget!!
+      AlertDialog(
+        onDismissRequest = { if (!isPromotingAdmin) promoteAdminTarget = null },
+        icon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = IslamicGreenPrimary) },
+        title = { Text("Jadikan ${target.name} Admin?", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+              "Admin dapat menyetujui dan menonaktifkan guru, mengelola siswa, periode, materi, laporan, dan melihat log aktivitas.",
+              fontSize = 13.sp
+            )
+            Text(
+              "Setelah menjadi Admin, akun ini tidak lagi tampil di daftar guru dan harus login lewat tab Administrator. " +
+                "Data kelompok dan setoran yang sudah ada tetap tersimpan.",
+              fontSize = 12.sp,
+              color = TextSecondary
+            )
+            if (promoteAdminError != null) {
+              Text(promoteAdminError!!, fontSize = 12.sp, color = StatusAlpha)
+            }
+          }
+        },
+        confirmButton = {
+          Button(
+            onClick = {
+              coroutineScope.launch {
+                isPromotingAdmin = true
+                promoteAdminError = null
+                val result = userRepository.updateUserRole(target.id, "ADMIN")
+                if (result.isSuccess) {
+                  auditRepository.logAudit(
+                    action = "PROMOTE_TO_ADMIN",
+                    entityType = "USER",
+                    entityId = target.id,
+                    details = "Menjadikan ${target.name} sebagai Administrator",
+                    actorRole = "ADMIN"
+                  )
+                  promoteAdminTarget = null
+                  selectedTeacherForDetail = null
+                } else {
+                  promoteAdminError = "Gagal mengubah peran: ${result.exceptionOrNull()?.localizedMessage ?: "coba lagi"}"
+                }
+                isPromotingAdmin = false
+              }
+            },
+            enabled = !isPromotingAdmin,
+            colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
+            modifier = Modifier.testTag("btn_confirm_jadikan_admin")
+          ) {
+            if (isPromotingAdmin) {
+              CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+              Text("Ya, Jadikan Admin")
+            }
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { promoteAdminTarget = null }, enabled = !isPromotingAdmin) { Text("Batal") }
         }
       )
     }

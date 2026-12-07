@@ -390,3 +390,19 @@ describe("Audit log", () => {
     await assertFails(setDoc(doc(db("admin"), "auditLogs/a1"), auditLog({ actorId: "t1" })));
   });
 });
+
+describe("Jadikan Admin", () => {
+  it("admin bisa menjadikan guru aktif sebagai admin", async () => {
+    await assertSucceeds(updateDoc(doc(db("admin"), "users/t1"), { role: "ADMIN", updatedAt: serverTimestamp() }));
+  });
+
+  it("guru tidak bisa menjadikan guru lain admin", async () => {
+    await assertFails(updateDoc(doc(db("t1"), "users/t2"), { role: "ADMIN" }));
+  });
+
+  it("admin dapat mencatat audit PROMOTE_TO_ADMIN", async () => {
+    await assertSucceeds(
+      setDoc(doc(db("admin"), "auditLogs/a9"), auditLog({ action: "PROMOTE_TO_ADMIN", entityId: "t1" })),
+    );
+  });
+});
