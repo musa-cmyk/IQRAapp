@@ -9,6 +9,20 @@ class IqraApplication : Application() {
   override fun onCreate() {
     super.onCreate()
     initializeFirebase()
+    installAppCheck()
+  }
+
+  /**
+   * Memasang Firebase App Check sebelum Auth/Firestore dipakai.
+   * Implementasinya dipilih per build type: src/debug (provider debug) atau src/release (Play Integrity).
+   */
+  private fun installAppCheck() {
+    try {
+      AppCheckInstaller.install()
+    } catch (e: Exception) {
+      // Jangan crash: jika enforcement aktif, permintaan tanpa token akan ditolak oleh server.
+      Log.e("IqraApplication", "Gagal memasang App Check: ${e.message}", e)
+    }
   }
 
   private fun initializeFirebase() {
