@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.license.LicenseStatus
 import com.example.data.report.PdfReportGenerator
 import com.example.data.report.PeriodReportData
 import com.example.ui.components.ProgressStageBreakdown
@@ -343,9 +344,13 @@ fun PdfReportPreviewScreen(
         }
 
         // Real PDF Generation & Share CTA
+        val isLicenseSuspended by LicenseStatus.isSuspended.collectAsState()
         Button(
           onClick = {
-            coroutineScope.launch {
+            if (isLicenseSuspended) {
+              exportMessage = LicenseStatus.SUSPENDED_MESSAGE
+              Toast.makeText(context, LicenseStatus.SUSPENDED_MESSAGE, Toast.LENGTH_LONG).show()
+            } else coroutineScope.launch {
               isGeneratingPdf = true
               try {
                 val file = withContext(Dispatchers.IO) {

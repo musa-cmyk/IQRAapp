@@ -35,6 +35,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.auth.AuthRepository
 import com.example.data.auth.SessionRestoreResult
+import com.example.data.license.LicenseRepository
+import com.example.data.license.LicenseStatus
 import com.example.data.user.UserRepository
 import com.example.model.UserProfile
 import com.example.ui.admin.*
@@ -75,6 +77,7 @@ fun IqraAppRoot(
 ) {
   val authRepository = remember { AuthRepository() }
   val userRepository = remember { UserRepository() }
+  val licenseRepository = remember { LicenseRepository() }
 
   // Authentication & Profile State
   var isCheckingSession by remember { mutableStateOf(true) }
@@ -214,6 +217,16 @@ fun IqraAppRoot(
           currentUserProfile = updatedProfile
         }
       }
+    }
+  }
+
+  // 2b. Status lisensi (appConfig/license) — dipantau selama pengguna login
+  var isLicenseSuspended by remember { mutableStateOf(false) }
+  LaunchedEffect(activeUid) {
+    if (activeUid != null) {
+      licenseRepository.observe().collect { suspended -> isLicenseSuspended = suspended }
+    } else {
+      isLicenseSuspended = false
     }
   }
 
@@ -555,6 +568,33 @@ fun IqraAppRoot(
                   contentDescription = "Keluar / Ganti Akun",
                   tint = TextSecondary,
                   modifier = Modifier.size(16.dp)
+                )
+              }
+            }
+          }
+
+          // Banner lisensi ditangguhkan (mode hanya-lihat)
+          if (isLicenseSuspended) {
+            Surface(
+              color = Color(0xFFFEF3C7),
+              border = BorderStroke(0.5.dp, Color(0xFFF59E0B)),
+              modifier = Modifier.fillMaxWidth().testTag("banner_license_suspended")
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                Icon(
+                  Icons.Default.Lock,
+                  contentDescription = null,
+                  tint = Color(0xFFB45309),
+                  modifier = Modifier.size(16.dp)
+                )
+                Text(
+                  text = LicenseStatus.SUSPENDED_MESSAGE,
+                  fontSize = 12.sp,
+                  color = Color(0xFF78350F)
                 )
               }
             }
