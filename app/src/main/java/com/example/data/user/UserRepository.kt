@@ -61,6 +61,18 @@ class UserRepository {
     collection.document(uid).update(updates).await()
   }
 
+  /** Mengubah peran pengguna (hanya bisa dilakukan admin aktif — dijaga firestore.rules). */
+  suspend fun updateUserRole(uid: String, newRole: String): Result<Unit> = runCatching {
+    val role = newRole.trim().uppercase()
+    require(role == "ADMIN" || role == "TEACHER") { "Peran tidak dikenal: $newRole" }
+    val collection = usersCollection ?: return Result.failure(Exception("Layanan basis data belum siap."))
+    val updates = hashMapOf<String, Any>(
+      "role" to role,
+      "updatedAt" to FieldValue.serverTimestamp()
+    )
+    collection.document(uid).update(updates).await()
+  }
+
   fun observeUserProfile(uid: String): Flow<UserProfile?> = callbackFlow {
     val collection = usersCollection
     if (collection == null) {
