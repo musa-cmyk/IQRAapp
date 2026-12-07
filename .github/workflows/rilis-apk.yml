@@ -86,7 +86,11 @@ jobs:
             exit 1
           fi
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          echo "Memakai $APKSIGNER"
+          # 'apksigner verify' gagal (exit != 0) jika APK tidak bertanda tangan atau rusak.
+          "$APKSIGNER" verify --print-certs "$APK" > "$RUNNER_TEMP/sig.txt"
+          echo "APK bertanda tangan. Sertifikat:"
+          grep -iE "certificate (DN|SHA-256)" "$RUNNER_TEMP/sig.txt" || cat "$RUNNER_TEMP/sig.txt"
           mkdir -p dist
           cp "$APK" "dist/IQRAapp-v${VERSI}-build${{ github.run_number }}.apk"
           rm -f "$RUNNER_TEMP/iqraapp-release.jks" app/google-services.json
