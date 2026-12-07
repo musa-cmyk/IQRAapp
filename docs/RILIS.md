@@ -1,75 +1,66 @@
-# Panduan Membuat APK Rilis IQRAapp
+# Panduan Membuat APK Rilis IQRAapp (lewat GitHub, tanpa Android Studio)
 
-APK yang dikirim ke guru **harus** APK rilis yang ditandatangani kunci Anda sendiri,
-bukan APK debug dari GitHub Actions. APK debug masih berisi menu prototipe dan tidak dioptimasi.
+APK yang dikirim ke guru **harus** APK rilis yang ditandatangani "stempel" (keystore) Anda.
+Semua langkah di bawah dilakukan lewat browser di GitHub.
 
----
-
-## A. Sekali saja: membuat kunci tanda tangan (keystore)
-
-Keystore adalah "stempel" digital aplikasi Anda. Android hanya mau meng-update aplikasi
-kalau APK baru ditandatangani dengan **keystore yang sama** dengan APK lama.
-
-1. Buka project di **Android Studio**.
-2. Menu **Build → Generate Signed App Bundle or APK…** → pilih **APK** → **Next**.
-3. Di bagian *Key store path* klik **Create new…** lalu isi:
-   - **Key store path**: simpan di folder project, misalnya `iqraapp-release.jks`
-     (file `.jks` otomatis diabaikan git, tidak akan ter-upload).
-   - **Password**: buat kata sandi yang kuat.
-   - **Alias**: `upload`
-   - **Key password**: boleh sama dengan password keystore.
-   - **Validity**: 25 tahun (default).
-   - **Certificate**: cukup isi nama dan organisasi.
-4. Klik **OK**, lalu **Cancel** (kita tidak membuat APK dari jendela ini; lanjut ke langkah B).
-
-### ⚠️ WAJIB: cadangkan keystore
-Simpan salinan file `.jks` **dan** kata sandinya di tempat aman (misalnya Google Drive pribadi
-+ flashdisk). **Jika keystore hilang, APK baru tidak bisa dipasang sebagai update**;
-semua guru harus uninstall lalu pasang ulang. Data tidak hilang (tersimpan di Firebase),
-tapi merepotkan.
+> **Syarat utama: repo harus PRIVATE.** Kedua tombol otomatis menolak berjalan jika repo publik,
+> supaya APK dan keystore tidak bisa diunduh orang lain.
+> Settings → General → paling bawah (*Danger Zone*) → **Change visibility** → **Private**.
 
 ---
 
-## B. Sekali saja: file `keystore.properties`
+## A. Persiapan — SEKALI SAJA
 
-Buat file bernama `keystore.properties` di folder utama project (sejajar `settings.gradle.kts`):
+### A1. Simpan kata sandi keystore sebagai Secret
+1. Buka repo di GitHub → **Settings** → menu kiri **Secrets and variables** → **Actions**.
+2. Klik **New repository secret**.
+   - **Name**: `KEYSTORE_PASSWORD`
+   - **Secret**: buat kata sandi minimal 8 karakter, **catat juga di tempat aman**.
+3. Klik **Add secret**.
 
-```properties
-storeFile=iqraapp-release.jks
-storePassword=KATA_SANDI_KEYSTORE
-keyAlias=upload
-keyPassword=KATA_SANDI_KEY
-```
+Pastikan di halaman yang sama sudah ada secret `GOOGLE_SERVICES_JSON` (dipakai CI sejak awal).
 
-File ini otomatis diabaikan git (sudah ada di `.gitignore`). **Jangan pernah meng-commit-nya.**
+### A2. Jalankan tombol "1. Buat Keystore (sekali saja)"
+1. Buka tab **Actions** di repo.
+2. Di menu kiri pilih **1. Buat Keystore (sekali saja)**.
+3. Klik **Run workflow** → **Run workflow** (tombol hijau).
+4. Tunggu ±1 menit sampai tanda centang hijau ✅. Klik baris hasilnya.
+5. Di bagian bawah (**Artifacts**) unduh **keystore-SIMPAN-BAIK-BAIK** (file .zip). Ekstrak, isinya:
+   - `iqraapp-release.jks` → **stempel aplikasi**.
+   - `KEYSTORE_BASE64-tempel-ke-secret.txt` → teks panjang untuk langkah A3.
 
-Pastikan juga `app/google-services.json` (unduh dari Firebase Console → Project settings →
-Your apps → IQRAapp Android) ada di laptop Anda. File ini juga diabaikan git.
+### A3. Simpan keystore sebagai Secret
+1. Buka `KEYSTORE_BASE64-tempel-ke-secret.txt` dengan Notepad → **Ctrl+A** → **Ctrl+C**.
+2. Kembali ke **Settings → Secrets and variables → Actions → New repository secret**.
+   - **Name**: `KEYSTORE_BASE64`
+   - **Secret**: tempel (Ctrl+V) seluruh isi teks tadi.
+3. Klik **Add secret**.
+
+### A4. ⚠️ WAJIB: cadangkan
+Simpan `iqraapp-release.jks` **dan** kata sandinya di dua tempat aman
+(misalnya Google Drive pribadi dan flashdisk). Setelah itu hapus file .zip dan .txt dari folder Download.
+
+Jika stempel ini hilang, APK baru **tidak bisa** dipasang sebagai update di HP guru
+(guru harus uninstall lalu pasang ulang; data tidak hilang karena tersimpan di Firebase).
+Tombol "Buat Keystore" sengaja **menolak** membuat stempel baru jika `KEYSTORE_BASE64` sudah ada.
 
 ---
 
-## C. Setiap kali merilis versi baru
+## B. Setiap kali merilis versi baru
 
-1. Buka `app/build.gradle.kts`, naikkan nomor versi:
-   ```kotlin
-   versionCode = 2        // selalu +1 dari rilis sebelumnya
-   versionName = "1.1"    // nomor yang dilihat pengguna
-   ```
-2. Di Android Studio buka tab **Terminal**, jalankan:
-   - Windows: `gradlew.bat assembleRelease`
-   - Linux/Mac: `./gradlew assembleRelease`
-3. APK ada di `app/build/outputs/apk/release/app-release.apk`.
-   Jika namanya `app-release-unsigned.apk`, berarti `keystore.properties` belum terbaca
-   — periksa langkah B.
+1. Tab **Actions** → menu kiri **2. Rilis APK** → **Run workflow**.
+2. Isi **Nomor versi** (contoh `1.0`, lalu `1.1`, `1.2`, … untuk rilis berikutnya) → **Run workflow**.
+3. Tunggu ±5–8 menit sampai ✅. Klik baris hasilnya, unduh APK di bagian **Artifacts**
+   (file .zip berisi `IQRAapp-v1.0-buildN.apk`). Artifact tersimpan 30 hari.
 4. **Uji dulu di HP Anda sendiri**: login sebagai admin dan guru, simpan setoran,
-   buat rapor, buat PDF. Build rilis memakai pengoptimalan kode (R8), jadi wajib dites
-   sebelum dibagikan.
-5. Kirim `app-release.apk` ke guru (WhatsApp/Drive). Di HP guru perlu mengizinkan
+   buat rapor, buat PDF.
+5. Kirim file `.apk` ke guru (WhatsApp/Drive). Di HP guru perlu mengizinkan
    *Install unknown apps* untuk aplikasi yang dipakai membuka file APK.
+   Guru yang sudah punya versi lama cukup memasang APK baru (tidak perlu uninstall).
 
 ---
 
-## D. Lisensi pelanggan
+## C. Lisensi pelanggan
 
 Status lisensi diatur dari **Firebase Console → Firestore Database → Data**:
 
@@ -81,8 +72,21 @@ Status lisensi diatur dari **Firebase Console → Firestore Database → Data**:
 Kontrol ini hanya efektif jika project Firebase dimiliki developer
 (pelanggan tidak memiliki akses Owner/Editor ke project Firebase).
 
-## E. Firestore rules
+## D. Firestore rules
 
 Rules ada di `firestore.rules` dan diuji otomatis (`firestore-tests/`, workflow
 *Firestore Rules Tests*). Setelah rules berubah, **publish manual** di
-Firebase Console → Firestore Database → Rules, atau `firebase deploy --only firestore:rules`.
+Firebase Console → Firestore Database → Rules (salin isi `firestore.rules` → **Publish**).
+
+## E. Bekerja bersama Google AI Studio
+
+Kode juga diedit di Google AI Studio yang tersinkron ke repo ini.
+- **Sebelum** mengubah apa pun di AI Studio: panel **GitHub** → **Pull changes**.
+- **Sesudah** selesai mengubah: **Push** ke GitHub.
+
+---
+
+## Lampiran: alternatif lewat Android Studio
+Jika suatu saat memakai Android Studio: **Build → Generate Signed App Bundle or APK → APK**,
+pilih `iqraapp-release.jks` yang sudah dicadangkan (alias `upload`, kata sandi sama),
+pilih **release** → **Create**. Taruh `google-services.json` di folder `app/` lebih dulu.
