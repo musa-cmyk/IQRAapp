@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,23 @@ plugins {
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
 }
+
+// Kunci tanda tangan rilis dibaca dari keystore.properties (di root project, TIDAK di-commit)
+// atau dari environment variable KEYSTORE_PATH / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD.
+// Jika tidak ada keduanya, build rilis tetap jalan tapi APK-nya tidak ditandatangani
+// (dipakai CI untuk memastikan build rilis bisa di-compile).
+val keystoreProps = Properties().apply {
+  val f = rootProject.file("keystore.properties")
+  if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(propKey: String, envKey: String): String? =
+  keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() } ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "KEYSTORE_PATH")
+val releaseStorePassword = signingValue("storePassword", "STORE_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
+  rootProject.file(releaseStoreFile).exists()
+
 
 android {
   namespace = "com.example"
@@ -19,22 +38,6 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
-
-  // Kunci tanda tangan rilis dibaca dari keystore.properties (di root project, TIDAK di-commit)
-  // atau dari environment variable KEYSTORE_PATH / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD.
-  // Jika tidak ada keduanya, build rilis tetap jalan tapi APK-nya tidak ditandatangani
-  // (dipakai CI untuk memastikan build rilis bisa di-compile).
-  val keystoreProps = java.util.Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-  }
-  fun signingValue(propKey: String, envKey: String): String? =
-    keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() } ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
-
-  val releaseStoreFile = signingValue("storeFile", "KEYSTORE_PATH")
-  val releaseStorePassword = signingValue("storePassword", "STORE_PASSWORD")
-  val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
-    rootProject.file(releaseStoreFile).exists()
 
   signingConfigs {
     if (hasReleaseSigning) {
