@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -36,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -52,6 +51,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +68,9 @@ import kotlin.math.sin
 
 private val SplashGreenDeep = Color(0xFF0B3B24)
 private val SplashGreen = Color(0xFF14532D)
-private val SplashGreenLight = Color(0xFF1F7A45)
+private val SplashGreenLight = Color(0xFF23854B)
+/** Warna kotak logo — sama persis dengan logo di layar login. */
+private val LogoTileGreen = Color(0xFF166534)
 private val SplashGold = Color(0xFFD4AF37)
 private val SplashGoldSoft = Color(0xFFF3E3A3)
 
@@ -78,7 +81,7 @@ private const val EXIT_MS = 450
 /**
  * Layar pembuka beranimasi IQRAapp.
  *
- * Urutan: ornamen bintang delapan (rub el hizb) berputar & muncul → logo memantul masuk
+ * Urutan: ornamen bintang delapan (rub el hizb) berputar pelan & muncul → logo memantul masuk
  * dengan gelombang cahaya → huruf "IQRAapp" muncul satu per satu → tagline → status
  * dengan titik memantul. Pemeriksaan akun berjalan di latar belakang; layar ini baru
  * selesai jika [isReady] true DAN animasi minimum sudah tuntas, lalu memudar keluar.
@@ -159,17 +162,14 @@ fun AnimatedSplashScreen(
     animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
     label = "dots"
   )
-  val shimmer by infinite.animateFloat(
-    initialValue = 0.55f,
-    targetValue = 1f,
-    animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-    label = "shimmer"
-  )
 
   // Pesan status bergantian
   val messages = remember {
     listOf("Menyiapkan halaman", "Memeriksa akun", "Memuat data pembelajaran")
   }
+  // Titik tengah logo yang sebenarnya (agar bintang & gelombang tepat di belakang logo)
+  var logoCenter by remember { mutableStateOf<Offset?>(null) }
+
   var messageIndex by remember { mutableIntStateOf(0) }
   LaunchedEffect(Unit) {
     delay(1800)
@@ -200,13 +200,11 @@ fun AnimatedSplashScreen(
         .fillMaxSize()
         .alpha(ornamentAlpha.value)
     ) {
-      val center = Offset(size.width / 2f, size.height / 2f - size.height * 0.06f)
+      val center = logoCenter ?: Offset(size.width / 2f, size.height * 0.42f)
       val base = size.minDimension
+      // Satu bintang delapan yang tegas (tanpa bintang/lingkaran kedua yang tampak seperti bayangan)
       rotate(rotation, pivot = center) {
-        drawEightPointStar(center, base * 0.46f, SplashGold.copy(alpha = 0.10f), 2.dp.toPx())
-      }
-      rotate(-rotation * 1.5f, pivot = center) {
-        drawEightPointStar(center, base * 0.32f, SplashGold.copy(alpha = 0.16f), 1.5.dp.toPx())
+        drawEightPointStar(center, base * 0.42f, SplashGold.copy(alpha = 0.22f), 1.5.dp.toPx())
       }
       // Gelombang cahaya dari logo
       for (k in 0..1) {
@@ -227,25 +225,24 @@ fun AnimatedSplashScreen(
         .offset(y = (-24).dp),
       horizontalAlignment = Alignment.CenterHorizontally
     ) {
-      // Logo
+      // Logo — sama persis dengan logo di layar login (kotak hijau 72dp, sudut 18dp,
+      // gambar 54dp sudut 12dp), hanya diperbesar 1,5x.
       Box(
         modifier = Modifier
-          .size(116.dp)
+          .onGloballyPositioned { logoCenter = it.boundsInRoot().center }
           .scale(logoScale.value)
           .alpha(logoAlpha.value)
-          .clip(RoundedCornerShape(30.dp))
-          .background(SplashGold.copy(alpha = 0.18f * shimmer))
-          .padding(5.dp)
-          .clip(RoundedCornerShape(26.dp))
-          .background(SplashGreen),
+          .size(108.dp)
+          .clip(RoundedCornerShape(27.dp))
+          .background(LogoTileGreen),
         contentAlignment = Alignment.Center
       ) {
         Image(
           painter = painterResource(id = R.drawable.iqra_icon_1789912466269),
           contentDescription = "Logo IQRAapp",
           modifier = Modifier
-            .size(96.dp)
-            .clip(RoundedCornerShape(22.dp)),
+            .size(81.dp)
+            .clip(RoundedCornerShape(18.dp)),
           contentScale = ContentScale.Fit
         )
       }
@@ -259,8 +256,9 @@ fun AnimatedSplashScreen(
           Text(
             text = ch.toString(),
             fontSize = 34.sp,
-            fontWeight = if (i < 4) FontWeight.ExtraBold else FontWeight.Medium,
-            color = if (i < 4) Color.White else SplashGoldSoft,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            color = Color.White,
             modifier = Modifier
               .alpha(p.coerceIn(0f, 1f))
               .offset(y = ((1f - p) * 18f).dp)
@@ -271,12 +269,13 @@ fun AnimatedSplashScreen(
       Spacer(modifier = Modifier.height(8.dp))
 
       Text(
-        text = "Sistem Monitoring & Evaluasi\nPembelajaran Qur'an",
+        text = "Sistem Monitoring & Evaluasi Pembelajaran Qur'an",
         fontSize = 13.sp,
         lineHeight = 18.sp,
         color = Color.White.copy(alpha = 0.78f),
         textAlign = TextAlign.Center,
         modifier = Modifier
+          .padding(horizontal = 32.dp)
           .alpha(taglineAlpha.value)
           .offset(y = ((1f - taglineAlpha.value) * 8f).dp)
       )
@@ -317,17 +316,6 @@ fun AnimatedSplashScreen(
       }
     }
 
-    // Basmalah di atas
-    Text(
-      text = "بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-      fontSize = 16.sp,
-      color = SplashGoldSoft.copy(alpha = 0.85f),
-      modifier = Modifier
-        .align(Alignment.TopCenter)
-        .statusBarsPadding()
-        .padding(top = 36.dp)
-        .alpha(ornamentAlpha.value * shimmer)
-    )
   }
 }
 
@@ -344,5 +332,4 @@ private fun DrawScope.drawEightPointStar(center: Offset, radius: Float, color: C
     path.close()
     drawPath(path, color = color, style = Stroke(width = strokeWidth))
   }
-  drawCircle(color = color, radius = radius * 0.72f, center = center, style = Stroke(width = strokeWidth))
 }
