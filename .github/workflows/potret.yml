@@ -1,0 +1,77 @@
+name: Potret layar untuk README
+
+# Memotret aplikasi yang benar-benar berjalan di emulator, dengan data karangan (uji/potret).
+# Aplikasinya disambungkan ke server Firebase tiruan yang hanya hidup selama workflow ini, jadi data asli tidak tersentuh.
+# Hasilnya ada di artifact "potret"; gambar yang dipilih disimpan di docs/gambar. Tidak menerbitkan versi baru.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "potret/**" ]
+    paths: [ "uji/potret/**", ".github/workflows/potret.yml" ]
+
+permissions:
+  contents: read
+
+jobs:
+  hp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bangun APK untuk dipotret
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp uji/potret/google-services-contoh.json app/google-services.json
+          cp uji/potret/sambungan/AndroidManifest.xml app/src/release/AndroidManifest.xml
+          cp uji/potret/sambungan/java/com/example/*.java app/src/release/java/com/example/
+          cp .env.example .env; chmod +x gradlew
+          TAG=$(gh release view --json tagName -q .tagName -R "$GITHUB_REPOSITORY")   # contoh: v1.6-build8
+          V=${TAG#v}
+          ./gradlew :app:assembleRelease -PappVersionName="${V%-build*}" -PappVersionCode="${V##*-build}" --no-daemon
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          # Kunci sekali pakai: APK ini hanya untuk dipotret dan tidak dibagikan.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/k.jks" -storepass sekali-pakai -keypass sekali-pakai -alias u -keyalg RSA -validity 2 -dname CN=potret
+          $BT/zipalign -f 4 app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/a.apk"
+          $BT/apksigner sign --ks "$RUNNER_TEMP/k.jks" --ks-pass pass:sekali-pakai --out "$RUNNER_TEMP/potret.apk" "$RUNNER_TEMP/a.apk"
+      - name: Server Firebase tiruan dan data karangan
+        run: |
+          python3 -c "import json;c=json.load(open('firebase.json'));c['emulators']['auth']={'port':9099};json.dump(c,open('firebase-potret.json','w'))"
+          npm ci --prefix firestore-tests --silent
+          nohup firestore-tests/node_modules/.bin/firebase emulators:start --only auth,firestore --project demo-iqraapp --config firebase-potret.json > "$RUNNER_TEMP/firebase.log" 2>&1 &
+          for i in $(seq 1 60); do grep -q "All emulators ready" "$RUNNER_TEMP/firebase.log" && break; sleep 2; done
+          python3 uji/potret/isi_data.py || { cat "$RUNNER_TEMP/firebase.log"; exit 1; }
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 uji/potret/potret.py "$RUNNER_TEMP/potret.apk" potret
+      - name: Cetak gambar ke log
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import glob, base64, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("potret/*.png")):
+              b = io.BytesIO(); Image.open(f).convert("RGB").save(b, "WEBP", quality=90)
+              t = base64.b64encode(b.getvalue()).decode(); n = os.path.basename(f)
+              for i in range(0, len(t), 3000): print(f"IMG|{n}|{i//3000}|{t[i:i+3000]}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: potret
+          path: potret/*
