@@ -33,6 +33,7 @@ import com.example.data.auth.AuthResult
 import com.example.data.auth.SavedLoginManager
 import com.example.model.UserProfile
 import com.example.ui.theme.*
+import com.example.ui.update.AppUpdateInfoButton
 import kotlinx.coroutines.launch
 
 @Composable
@@ -382,6 +383,14 @@ fun LoginScreen(
 
       Spacer(modifier = Modifier.height(16.dp))
     }
+
+    // Ikon info (i): versi terpasang & pembaruan aplikasi
+    AppUpdateInfoButton(
+      modifier = Modifier
+        .align(Alignment.TopEnd)
+        .statusBarsPadding()
+        .padding(top = 4.dp, end = 8.dp)
+    )
   }
 
   if (showResetDialog) {
