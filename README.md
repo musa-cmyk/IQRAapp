@@ -12,34 +12,45 @@ Dibuat oleh **musa-cmyk · Ruang Digital** · [Dukung pengembangan](https://sawe
 
 ## Cara pakai untuk guru
 
-| 1. Buka beranda | 2. Catat setoran | 3. Lihat perkembangan | 4. Isi rapor |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/gambar/guru-1-beranda.webp" width="200" alt="Beranda guru dengan jumlah siswa yang belum dicatat hari ini"> | <img src="docs/gambar/guru-2-setoran.webp" width="200" alt="Formulir setoran: kehadiran, tahap Iqra, halaman, dan hasil"> | <img src="docs/gambar/guru-3-perkembangan.webp" width="200" alt="Perkembangan satu siswa: progres, kehadiran, dan riwayat setoran"> | <img src="docs/gambar/guru-4-rapor.webp" width="200" alt="Rapor siswa dengan rekap kehadiran dan penilaian"> |
-| Terlihat siapa yang belum dicatat hari ini | Halaman berikutnya terisi sendiri | Riwayat setoran tersusun per hari | Rekap kehadiran dihitung otomatis |
+<p align="center">
+  <img src="docs/gambar/guru-1-beranda.webp" width="160" alt="1. Beranda guru dengan jumlah siswa yang belum dicatat hari ini">
+  <img src="docs/gambar/guru-2-setoran.webp" width="160" alt="2. Formulir setoran: kehadiran, tahap Iqra, halaman, dan hasil">
+  <img src="docs/gambar/guru-3-perkembangan.webp" width="160" alt="3. Kemajuan satu siswa: progres, kehadiran, dan riwayat setoran">
+  <img src="docs/gambar/guru-4-rapor.webp" width="160" alt="4. Rapor siswa dengan rekap kehadiran dan penilaian">
+</p>
+
+1. **Buka beranda.** Terlihat berapa siswa yang belum dicatat hari ini.
+2. **Catat setoran.** Pilih siswa, isi kehadiran dan hasilnya. Halaman berikutnya terisi sendiri.
+3. **Lihat kemajuan.** Riwayat setoran tiap siswa tersusun per hari.
+4. **Isi rapor.** Rekap kehadiran dihitung otomatis, guru tinggal memberi nilai dan catatan.
 
 ## Tampilan untuk admin
 
-| Ringkasan sekolah | Grafik kegiatan | Laporan |
-|:---:|:---:|:---:|
-| <img src="docs/gambar/admin-1-ringkasan.webp" width="200" alt="Ringkasan admin: jumlah guru, siswa, kelompok, setoran, dan rapor"> | <img src="docs/gambar/admin-2-grafik.webp" width="200" alt="Grafik setoran tujuh hari terakhir dan sebaran tahap siswa"> | <img src="docs/gambar/admin-3-laporan.webp" width="200" alt="Laporan rekapitulasi satu periode dengan tombol Cetak PDF"> |
-| Jumlah guru, siswa, dan rapor | Setoran tujuh hari terakhir | Rekap satu periode |
+<p align="center">
+  <img src="docs/gambar/admin-1-ringkasan.webp" width="160" alt="Ringkasan admin: jumlah guru, siswa, kelompok, setoran, dan rapor">
+  <img src="docs/gambar/admin-2-grafik.webp" width="160" alt="Grafik setoran tujuh hari terakhir dan sebaran tahap siswa">
+  <img src="docs/gambar/admin-3-laporan.webp" width="160" alt="Laporan rekapitulasi satu periode dengan tombol Cetak PDF">
+</p>
 
-<sub>Layar diambil dari aplikasinya langsung. Semua nama, kelas, dan angka adalah data karangan.</sub>
+Admin melihat jumlah guru, siswa, setoran, dan rapor, lalu mencetak laporan satu periode.
+
+*Layar diambil dari aplikasinya langsung. Semua nama, kelas, dan angka adalah data karangan.*
 
 ## Fitur
 
 | | Guru | Admin |
 |---|---|---|
-| Mencatat setoran Iqra dan Al-Qur'an | Ada | Melihat rekap |
-| Mencatat hadir, izin, sakit, dan alpha | Ada | Melihat rekap |
-| Riwayat dan perkembangan tiap siswa | Ada, untuk siswa bimbingannya | Rekap per siswa |
-| Mengisi rapor (draf dan final) | Ada | Melihat jumlahnya |
-| Membuat kelompok dan menambah siswa ke kelompok | Ada | Tidak |
-| Menyetujui akun guru dan menetapkan guru pengganti | Tidak | Ada |
-| Mengelola data siswa, periode, dan materi | Tidak | Ada |
+| Mencatat setoran Iqra dan Al-Qur'an | Ada | Rekap |
+| Mencatat kehadiran | Ada | Rekap |
+| Riwayat dan kemajuan siswa | Ada | Rekap |
+| Mengisi rapor, draf dan final | Ada | Rekap |
+| Membuat kelompok belajar | Ada | Tidak |
 | Membuka materi belajar | Ada | Ada |
+| Mengelola siswa, periode, dan materi | Tidak | Ada |
+| Menyetujui akun guru | Tidak | Ada |
+| Menetapkan guru pengganti | Tidak | Ada |
 | Laporan satu periode dan cetak PDF | Tidak | Ada |
-| Catatan perubahan data (audit log) | Tidak | Ada |
+| Catatan perubahan data | Tidak | Ada |
 | Simpan login dan lupa kata sandi | Ada | Ada |
 | Pembaruan dari dalam aplikasi | Ada | Ada |
 
