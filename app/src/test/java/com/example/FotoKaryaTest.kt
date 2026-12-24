@@ -52,10 +52,11 @@ class FotoKaryaTest {
     }
   }
 
-  private val period = PeriodDocument(id = "p", name = "Semester Contoh", academicYear = "2026/2027", status = "ACTIVE")
+  private val period = PeriodDocument(id = "p", name = "Semester Contoh", academicYear = "2026/2027", status = "ACTIVE",
+    startAt = Timestamp(java.util.GregorianCalendar(2026, 6, 13).time), endAt = Timestamp(java.util.GregorianCalendar(2026, 11, 31).time))
   private fun ago(minutes: Long) = Timestamp(Date(System.currentTimeMillis() - minutes * 60_000))
   private fun iqra(level: Int, page: Int, result: String, minutes: Long, notes: String? = null) =
-    SetoranDocument(id = "s$minutes", periodId = "p", studentId = "a", recordedAt = ago(minutes), iqraLevel = level, iqraPage = page, result = result, notes = notes)
+    SetoranDocument(id = "s$minutes", periodId = "p", studentId = "a", actualTeacherId = "g", primaryTeacherId = "g", recordedAt = ago(minutes), iqraLevel = level, iqraPage = page, result = result, notes = notes)
 
   @Suppress("UNCHECKED_CAST")
   private fun <T> fill(viewModel: Any, state: T) {
@@ -104,7 +105,7 @@ class FotoKaryaTest {
     shoot("iqraapp-3", vm, StudentDetailUiState(
       student = StudentDocument(id = "a", name = "Siswa Contoh A", className = "2"), groupName = "Kelompok Melati", className = "2", tutorName = "Ustadzah Contoh",
       records = listOf(iqra(4, 12, "LANJUT", 8, "Bacaan lancar"), iqra(4, 11, "LANJUT", 1500), iqra(4, 11, "ULANG", 2900, "Ulangi panjang pendek")),
-      currentStage = "IQRA 4", lastProgress = "Halaman 12", lastResult = "LANJUT",
+      teacherNames = mapOf("g" to "Ustadzah Contoh"), currentStage = "IQRA 4", lastProgress = "Halaman 12", lastResult = "LANJUT",
       attendanceStats = AttendanceStats(total = 40, hadir = 36, izin = 2, sakit = 2, alpha = 0), isLoading = false,
     )) { StudentDetailScreen("a", {}, {}, viewModel = vm) }
   }
