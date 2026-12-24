@@ -254,6 +254,12 @@ fun GradeChipSelector(
   }
 }
 
+/**
+ * Kartu ringkasan angka. Agar tinggi kartu dalam satu baris sama, beri Row
+ * `height(IntrinsicSize.Min)` dan kartu `fillMaxHeight()`.
+ *
+ * @param iconAboveTitle ikon di atas judul, untuk kartu sempit (tiga kolom).
+ */
 @Composable
 fun StatCard(
   title: String,
@@ -263,6 +269,7 @@ fun StatCard(
   iconTint: Color = IslamicGreenPrimary,
   iconBg: Color = EmeraldLight,
   modifier: Modifier = Modifier,
+  iconAboveTitle: Boolean = false,
   onClick: (() -> Unit)? = null
 ) {
   Card(
@@ -274,32 +281,26 @@ fun StatCard(
     elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
   ) {
     Column(
-      modifier = Modifier.padding(14.dp),
+      modifier = Modifier.fillMaxHeight().padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Text(
-          text = title,
-          fontSize = 12.sp,
-          color = TextSecondary,
-          fontWeight = FontWeight.Medium
-        )
-        Box(
-          modifier = Modifier
-            .size(32.dp)
-            .background(iconBg, RoundedCornerShape(8.dp)),
-          contentAlignment = Alignment.Center
+      // weight: bagian judul mengisi sisa tinggi, jadi angka antar kartu tetap sejajar.
+      if (iconAboveTitle) {
+        Column(
+          modifier = Modifier.fillMaxWidth().weight(1f),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-          Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(18.dp)
-          )
+          StatCardIcon(icon, iconTint, iconBg)
+          StatCardTitle(title)
+        }
+      } else {
+        Row(
+          modifier = Modifier.fillMaxWidth().weight(1f),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          StatCardTitle(title, Modifier.weight(1f))
+          StatCardIcon(icon, iconTint, iconBg)
         }
       }
 
@@ -318,6 +319,35 @@ fun StatCard(
         )
       }
     }
+  }
+}
+
+@Composable
+private fun StatCardTitle(title: String, modifier: Modifier = Modifier) {
+  Text(
+    text = title,
+    fontSize = 12.sp,
+    color = TextSecondary,
+    fontWeight = FontWeight.Medium,
+    modifier = modifier
+  )
+}
+
+@Composable
+private fun StatCardIcon(icon: ImageVector, tint: Color, background: Color) {
+  Box(
+    modifier = Modifier
+      .size(32.dp)
+      .background(background, RoundedCornerShape(8.dp))
+      .testTag("stat_card_icon"),
+    contentAlignment = Alignment.Center
+  ) {
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = tint,
+      modifier = Modifier.size(18.dp)
+    )
   }
 }
 
