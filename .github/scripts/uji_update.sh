@@ -19,5 +19,13 @@ ketuk 'Perbarui sekarang'; sleep 25; foto setelah-unduh
 if grep -qi "Allow from this source" /tmp/u.xml; then ketuk 'Allow from this source'; sleep 3; adb shell input keyevent BACK; sleep 8; foto setelah-izin; fi
 ketuk 'Update|Install'; sleep 25; foto setelah-pasang
 ver sesudah
-adb shell am force-stop $P; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 25; foto login16
-grep -oE 'content-desc="Info aplikasi[^"]*"' /tmp/u.xml | tee -a $O/ringkasan.txt
+adb logcat -c
+ketuk 'Open'; sleep 25; foto buka-lewat-tombol-Open
+fokus(){ echo "$1: proses=$(adb shell pidof $P) fokus=$(adb shell dumpsys window | grep -m1 mCurrentFocus | xargs)" | tee -a $O/ringkasan.txt; grep -oE 'content-desc="Info aplikasi[^"]*"' /tmp/u.xml | tee -a $O/ringkasan.txt; }
+fokus setelah-Open
+adb shell input keyevent HOME; sleep 2; adb shell am force-stop $P; sleep 2
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 2>&1 | tail -3 | tee -a $O/ringkasan.txt; sleep 25; foto buka-dari-ikon
+fokus dari-ikon
+ketuk 'Info aplikasi'; sleep 5; foto info16
+grep -oE 'text="(1\.[0-9]|Aplikasi Anda[^"]*|Pembaruan tersedia)"' /tmp/u.xml | tee -a $O/ringkasan.txt
+adb logcat -d -b crash,main | grep -E "FATAL|AndroidRuntime|$P.*(crash|died)" | head -30 > $O/crash.txt; echo "baris crash: $(wc -l < $O/crash.txt)" | tee -a $O/ringkasan.txt
