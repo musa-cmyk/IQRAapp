@@ -72,7 +72,6 @@ private val SplashGreenLight = Color(0xFF23854B)
 /** Warna kotak logo — sama persis dengan logo di layar login. */
 private val LogoTileGreen = Color(0xFF166534)
 private val SplashGold = Color(0xFFD4AF37)
-private val SplashGoldSoft = Color(0xFFF3E3A3)
 
 /** Lama minimum animasi pembuka agar seluruh rangkaian sempat tampil. */
 private const val MIN_INTRO_MS = 2600L
@@ -82,7 +81,7 @@ private const val EXIT_MS = 450
  * Layar pembuka beranimasi IQRAapp.
  *
  * Urutan: ornamen bintang delapan (rub el hizb) berputar pelan & muncul → logo memantul masuk
- * dengan gelombang cahaya → huruf "IQRAapp" muncul satu per satu → tagline → status
+ * → huruf "IQRAapp" muncul satu per satu → tagline → status
  * dengan titik memantul. Pemeriksaan akun berjalan di latar belakang; layar ini baru
  * selesai jika [isReady] true DAN animasi minimum sudah tuntas, lalu memudar keluar.
  */
@@ -150,12 +149,6 @@ fun AnimatedSplashScreen(
     animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing)),
     label = "rotation"
   )
-  val ripple by infinite.animateFloat(
-    initialValue = 0f,
-    targetValue = 1f,
-    animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing)),
-    label = "ripple"
-  )
   val dotPhase by infinite.animateFloat(
     initialValue = 0f,
     targetValue = 1f,
@@ -167,7 +160,7 @@ fun AnimatedSplashScreen(
   val messages = remember {
     listOf("Menyiapkan halaman", "Memeriksa akun", "Memuat data pembelajaran")
   }
-  // Titik tengah logo yang sebenarnya (agar bintang & gelombang tepat di belakang logo)
+  // Titik tengah logo yang sebenarnya (agar bintang tepat di belakang logo)
   var logoCenter by remember { mutableStateOf<Offset?>(null) }
 
   var messageIndex by remember { mutableIntStateOf(0) }
@@ -205,16 +198,6 @@ fun AnimatedSplashScreen(
       // Satu bintang delapan yang tegas (tanpa bintang/lingkaran kedua yang tampak seperti bayangan)
       rotate(rotation, pivot = center) {
         drawEightPointStar(center, base * 0.42f, SplashGold.copy(alpha = 0.22f), 1.5.dp.toPx())
-      }
-      // Gelombang cahaya dari logo
-      for (k in 0..1) {
-        val p = (ripple + k * 0.5f) % 1f
-        drawCircle(
-          color = SplashGoldSoft.copy(alpha = (1f - p) * 0.35f * logoAlpha.value),
-          radius = base * (0.16f + 0.22f * p),
-          center = center,
-          style = Stroke(width = 1.5.dp.toPx())
-        )
       }
     }
 
