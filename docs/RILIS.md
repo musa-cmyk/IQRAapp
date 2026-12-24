@@ -47,20 +47,32 @@ Jika stempel ini hilang, APK baru **tidak bisa** dipasang sebagai update di HP g
 (guru harus uninstall lalu pasang ulang; data tidak hilang karena tersimpan di Firebase).
 Tombol "Buat Keystore" sengaja **menolak** membuat stempel baru jika `KEYSTORE_BASE64` sudah ada.
 
+### A5. Pembaruan lewat aplikasi (ikon info "i")
+Tidak perlu persiapan. Aplikasi membaca **daftar rilis (Releases)** repo ini.
+
+> **Repo harus tetap publik.** Jika dikunci (private), aplikasi guru tidak bisa memeriksa atau
+> mengunduh pembaruan. Aplikasinya sendiri tetap berjalan normal.
+
 ---
 
 ## B. Setiap kali merilis versi baru
 
-1. Tab **Actions** → menu kiri **2. Rilis APK** → **Run workflow**.
-2. Isi **Nomor versi** (contoh `1.0`, lalu `1.1`, `1.2`, … untuk rilis berikutnya) → **Run workflow**.
-3. Tunggu ±5–8 menit sampai ✅. Klik baris hasilnya, unduh di bagian **Artifacts**
-   (file .zip berisi `IQRAapp-v1.0-buildN.7z`). Ekstrak `.7z` dengan 7-Zip memakai kata sandi
-   `KEYSTORE_PASSWORD` → keluar file `.apk`. Artifact tersimpan 14 hari.
-4. **Uji dulu di HP Anda sendiri**: login sebagai admin dan guru, simpan setoran,
-   buat rapor, buat PDF.
-5. Kirim file `.apk` ke guru (WhatsApp/Drive). Di HP guru perlu mengizinkan
-   *Install unknown apps* untuk aplikasi yang dipakai membuka file APK.
-   Guru yang sudah punya versi lama cukup memasang APK baru (tidak perlu uninstall).
+1. Tab **Actions** → menu kiri **2. Rilis APK** → **Run workflow**. Isi:
+   - **Nomor versi**, contoh `1.4`.
+   - **Apa yang baru**, pisahkan dengan titik koma, contoh `Layar pembuka baru; Perbaikan login`.
+   - **Langsung umumkan**: biarkan kosong supaya bisa diuji dulu.
+2. Tunggu ±5–8 menit sampai ✅.
+3. **Uji di HP Anda**: buka github.com/musa-cmyk/IQRAapp/releases, unduh `.apk` versi itu, pasang,
+   lalu coba login admin dan guru, simpan setoran, buat rapor, buat PDF.
+4. **Umumkan ke guru**: di halaman rilis itu klik ikon pensil (Edit) → hilangkan centang
+   **Set as a pre-release** → centang **Set as the latest release** → **Update release**.
+   Sejak itu ikon "i" bertitik merah muncul di layar login dan di bagian atas aplikasi, dengan tombol **Perbarui sekarang**.
+
+Jika ada masalah setelah diumumkan, rilis perbaikan dengan versi baru. Android tidak bisa
+menurunkan versi.
+
+**Pemasangan pertama** (HP yang belum punya ikon "i") tetap dikirim manual lewat WhatsApp/Drive.
+Arsip `.7z` berkata sandi di bagian **Artifacts** masih tersedia sebagai cadangan selama 14 hari.
 
 ---
 

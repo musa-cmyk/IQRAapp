@@ -1,5 +1,6 @@
 package com.example.ui.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -30,9 +32,11 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.auth.AuthRepository
 import com.example.data.auth.AuthResult
+import com.example.data.auth.SavedAccount
 import com.example.data.auth.SavedLoginManager
 import com.example.model.UserProfile
 import com.example.ui.theme.*
+import com.example.ui.update.AppUpdateInfoButton
 import kotlinx.coroutines.launch
 
 @Composable
@@ -40,12 +44,16 @@ fun LoginScreen(
   onLoginSuccess: (UserProfile) -> Unit,
   onNavigateToRegister: () -> Unit,
   modifier: Modifier = Modifier,
-  authRepository: AuthRepository = remember { AuthRepository() }
+  authRepository: AuthRepository = remember { AuthRepository() },
+  savedLogin: SavedLoginManager = LocalContext.current.let { context -> remember { SavedLoginManager(context) } }
 ) {
   val context = LocalContext.current
-  val savedLogin = remember { SavedLoginManager(context) }
 
-  var email by remember { mutableStateOf(savedLogin.lastEmail) }
+  var savedAccounts by remember { mutableStateOf(savedLogin.accounts()) }
+  var showSavedAccounts by remember { mutableStateOf(false) }
+
+  // Akun tersimpan tidak ditampilkan di layar utama, jadi email juga tidak diisikan otomatis.
+  var email by remember { mutableStateOf(if (savedAccounts.isEmpty()) savedLogin.lastEmail else "") }
   var password by remember { mutableStateOf("") }
   var isPasswordVisible by remember { mutableStateOf(false) }
 
@@ -54,8 +62,6 @@ fun LoginScreen(
 
   // Simpan login di perangkat
   var rememberLogin by remember { mutableStateOf(savedLogin.rememberLogin) }
-  var usedSavedCredential by remember { mutableStateOf(false) }
-  var isLoadingSaved by remember { mutableStateOf(false) }
 
   // Lupa kata sandi
   var showResetDialog by remember { mutableStateOf(false) }
@@ -66,6 +72,57 @@ fun LoginScreen(
 
   val coroutineScope = rememberCoroutineScope()
   val scrollState = rememberScrollState()
+
+  fun submitLogin(loginEmail: String, loginPassword: String, fromSaved: Boolean) {
+    if (isLoading) return
+    coroutineScope.launch {
+      isLoading = true
+      errorMessage = null
+      when (val result = authRepository.signIn(loginEmail, loginPassword)) {
+        is AuthResult.Success -> {
+          // Satu gerbang masuk: peran (Admin/Guru) ditentukan oleh profil di Firestore.
+          val profile = result.data
+          if (!fromSaved) savedLogin.rememberLogin = rememberLogin
+          if (fromSaved || rememberLogin) {
+            if (!savedLogin.save(loginEmail, profile.name, loginPassword)) {
+              Toast.makeText(context, "Login tidak dapat disimpan di HP ini.", Toast.LENGTH_LONG).show()
+            }
+          } else {
+            savedLogin.remove(loginEmail)
+          }
+          isLoading = false
+          onLoginSuccess(profile)
+        }
+        is AuthResult.Error -> {
+          isLoading = false
+          email = loginEmail
+          errorMessage = if (fromSaved && result.isWrongCredential) {
+            // Kata sandi sudah diganti di tempat lain: simpanan lama tidak berguna lagi.
+            savedLogin.remove(loginEmail)
+            savedAccounts = savedLogin.accounts()
+            "Kata sandi akun ini sudah berubah. Masukkan kata sandi yang baru."
+          } else {
+            result.message
+          }
+        }
+        else -> isLoading = false
+      }
+    }
+  }
+
+  fun loginWithSaved(account: SavedAccount) {
+    if (isLoading) return
+    coroutineScope.launch {
+      val savedPassword = savedLogin.password(account.email)
+      if (savedPassword == null) {
+        savedAccounts = savedLogin.accounts()
+        email = account.email
+        errorMessage = "Login tersimpan tidak dapat dibuka. Masukkan kata sandi sekali lagi."
+      } else {
+        submitLogin(account.email, savedPassword, fromSaved = true)
+      }
+    }
+  }
 
   Box(
     modifier = modifier
@@ -166,7 +223,6 @@ fun LoginScreen(
             value = email,
             onValueChange = {
               email = it
-              usedSavedCredential = false
               errorMessage = null
             },
             label = { Text("Alamat Email") },
@@ -185,7 +241,6 @@ fun LoginScreen(
             value = password,
             onValueChange = {
               password = it
-              usedSavedCredential = false
               errorMessage = null
             },
             label = { Text("Kata Sandi") },
@@ -261,38 +316,7 @@ fun LoginScreen(
                 return@Button
               }
 
-              coroutineScope.launch {
-                isLoading = true
-                errorMessage = null
-
-                when (val result = authRepository.signIn(email, password)) {
-                  is AuthResult.Success -> {
-                    isLoading = false
-                    val profile = result.data
-
-                    // Satu gerbang masuk: peran (Admin/Guru) ditentukan oleh profil di Firestore.
-
-                    // Simpan login di perangkat (jika dicentang)
-                    savedLogin.rememberLogin = rememberLogin
-                    if (rememberLogin) {
-                      savedLogin.rememberEmail(email)
-                      if (!usedSavedCredential) {
-                        savedLogin.offerToSavePassword(context, email, password)
-                      }
-                    }
-
-                    // Strict access granted by authoritative profile
-                    onLoginSuccess(profile)
-                  }
-                  is AuthResult.Error -> {
-                    isLoading = false
-                    errorMessage = result.message
-                  }
-                  else -> {
-                    isLoading = false
-                  }
-                }
-              }
+              submitLogin(email, password, fromSaved = false)
             },
             enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(containerColor = IslamicGreenPrimary),
@@ -317,41 +341,16 @@ fun LoginScreen(
             }
           }
 
-          // Masuk dengan login tersimpan (Google Password Manager)
-          OutlinedButton(
-            onClick = {
-              coroutineScope.launch {
-                isLoadingSaved = true
-                errorMessage = null
-                when (val r = savedLogin.loadSavedPassword(context)) {
-                  is SavedLoginManager.LoadResult.Found -> {
-                    email = r.email
-                    password = r.password
-                    usedSavedCredential = true
-                  }
-                  SavedLoginManager.LoadResult.NoneSaved ->
-                    errorMessage = "Belum ada login tersimpan di perangkat ini. Masuk sekali dengan centang \"Simpan login\" aktif."
-                  SavedLoginManager.LoadResult.Cancelled -> {}
-                  is SavedLoginManager.LoadResult.Failed -> errorMessage = r.message
-                }
-                isLoadingSaved = false
-              }
-            },
-            enabled = !isLoading && !isLoadingSaved,
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = IslamicGreenDark),
-            border = BorderStroke(1.dp, BorderSubtle),
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(44.dp)
-              .testTag("btn_use_saved_login")
-          ) {
-            if (isLoadingSaved) {
-              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = IslamicGreenPrimary)
-            } else {
-              Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+          if (savedAccounts.isNotEmpty()) {
+            TextButton(
+              onClick = { showSavedAccounts = true },
+              enabled = !isLoading,
+              colors = ButtonDefaults.textButtonColors(contentColor = IslamicGreenPrimary),
+              modifier = Modifier.align(Alignment.CenterHorizontally).testTag("btn_saved_accounts")
+            ) {
+              Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
               Spacer(modifier = Modifier.width(6.dp))
-              Text("Gunakan login tersimpan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+              Text("Login tersimpan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
           }
         }
@@ -382,6 +381,48 @@ fun LoginScreen(
 
       Spacer(modifier = Modifier.height(16.dp))
     }
+
+    // Ikon info (i): versi terpasang & pembaruan aplikasi
+    AppUpdateInfoButton(
+      modifier = Modifier
+        .align(Alignment.TopEnd)
+        .statusBarsPadding()
+        .padding(top = 4.dp, end = 8.dp)
+    )
+  }
+
+  if (showSavedAccounts) {
+    AlertDialog(
+      onDismissRequest = { showSavedAccounts = false },
+      containerColor = AppSurface,
+      title = { Text("Login tersimpan", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+      text = {
+        Column(
+          modifier = Modifier.verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          Text("Ketuk akun untuk langsung masuk.", fontSize = 13.sp, color = TextSecondary)
+          savedAccounts.forEach { account ->
+            SavedAccountRow(
+              account = account,
+              enabled = !isLoading,
+              onClick = {
+                showSavedAccounts = false
+                loginWithSaved(account)
+              },
+              onRemove = {
+                savedLogin.remove(account.email)
+                savedAccounts = savedLogin.accounts()
+                if (savedAccounts.isEmpty()) showSavedAccounts = false
+              }
+            )
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showSavedAccounts = false }) { Text("Tutup", color = IslamicGreenPrimary) }
+      }
+    )
   }
 
   if (showResetDialog) {
@@ -451,5 +492,57 @@ fun LoginScreen(
         }
       }
     )
+  }
+}
+
+/** Satu akun tersimpan: ketuk untuk langsung masuk, X untuk menghapusnya dari perangkat ini. */
+@Composable
+private fun SavedAccountRow(
+  account: SavedAccount,
+  enabled: Boolean,
+  onClick: () -> Unit,
+  onRemove: () -> Unit
+) {
+  Surface(
+    onClick = onClick,
+    enabled = enabled,
+    shape = RoundedCornerShape(10.dp),
+    color = AppSurface,
+    border = BorderStroke(1.dp, BorderSubtle),
+    modifier = Modifier.fillMaxWidth().testTag("saved_account_row")
+  ) {
+    Row(
+      modifier = Modifier.padding(start = 12.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Icon(Icons.Default.AccountCircle, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(24.dp))
+      Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Text(
+          text = account.name.ifBlank { account.email },
+          fontSize = 13.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = TextPrimary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+        if (account.name.isNotBlank()) {
+          Text(
+            text = account.email,
+            fontSize = 11.sp,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+          )
+        }
+      }
+      IconButton(onClick = onRemove, enabled = enabled) {
+        Icon(
+          Icons.Default.Close,
+          contentDescription = "Hapus login tersimpan ${account.email}",
+          tint = TextMuted,
+          modifier = Modifier.size(16.dp)
+        )
+      }
+    }
   }
 }

@@ -49,7 +49,11 @@ sealed interface SessionRestoreResult {
 
 sealed class AuthResult<out T> {
   data class Success<T>(val data: T) : AuthResult<T>()
-  data class Error(val message: String) : AuthResult<Nothing>()
+  data class Error(
+    val message: String,
+    /** true jika server menolak email/kata sandinya, bukan karena jaringan atau status akun. */
+    val isWrongCredential: Boolean = false
+  ) : AuthResult<Nothing>()
   object Loading : AuthResult<Nothing>()
 }
 
@@ -169,7 +173,10 @@ class AuthRepository(
       }
     } catch (e: Exception) {
       currentAuth.signOut()
-      AuthResult.Error(mapFirebaseError(e))
+      AuthResult.Error(
+        mapFirebaseError(e),
+        isWrongCredential = e is FirebaseAuthInvalidCredentialsException || e is FirebaseAuthInvalidUserException
+      )
     }
   }
 
@@ -236,10 +243,11 @@ class AuthRepository(
 
       if (profile == null) {
         val ex = profileResult.exceptionOrNull()
-        if (ex is FirebaseNetworkException || (ex != null && classifyAuthReloadException(ex).isNetworkError)) {
+        if (ex != null) {
+          // Gagal MEMUAT profil bukan bukti akun tidak ada: jangan keluarkan pengguna.
           SessionRestoreResult.NetworkError(
             cachedUid = firebaseUser.uid,
-            message = "Koneksi jaringan terputus saat memuat profil akun."
+            message = "Profil akun belum dapat dimuat. Periksa koneksi internet lalu coba lagi."
           )
         } else {
           currentAuth.signOut()
@@ -259,15 +267,10 @@ class AuthRepository(
       }
     } catch (e: Exception) {
       if (e is kotlinx.coroutines.CancellationException) throw e
-      if (e is FirebaseNetworkException || classifyAuthReloadException(e).isNetworkError) {
-        SessionRestoreResult.NetworkError(
-          cachedUid = firebaseUser.uid,
-          message = "Koneksi jaringan terputus saat memuat profil akun."
-        )
-      } else {
-        currentAuth.signOut()
-        SessionRestoreResult.InactiveProfile("Gagal memuat profil akun: ${e.localizedMessage}")
-      }
+      SessionRestoreResult.NetworkError(
+        cachedUid = firebaseUser.uid,
+        message = "Profil akun belum dapat dimuat. Periksa koneksi internet lalu coba lagi."
+      )
     }
   }
 

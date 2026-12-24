@@ -12,9 +12,18 @@ on:
         description: "Nomor versi yang dilihat pengguna, contoh 1.0, 1.1, 2.0"
         required: true
         default: "1.0"
+      catatan:
+        description: "Apa yang baru? Pisahkan tiap poin dengan titik koma ( ; )"
+        required: false
+        default: ""
+      umumkan:
+        description: "Langsung umumkan ke semua guru (kosongkan jika ingin diuji dulu)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
-  contents: read
+  contents: write # membuat rilis di repo ini
 
 jobs:
   rilis:
@@ -105,7 +114,6 @@ jobs:
           cd dist
           7z a -t7z -mhe=on -p"$PW" "../upload/IQRAapp-v${VERSI}-build${{ github.run_number }}.7z" *.apk > /dev/null
           cd ..
-          rm -rf dist
           ls -la upload
 
       - uses: actions/upload-artifact@v4
@@ -114,3 +122,21 @@ jobs:
           path: upload/*.7z
           retention-days: 14
           if-no-files-found: error
+
+      # Memasukkan APK + update.json ke daftar rilis repo ini, sumber menu info (i) di aplikasi.
+      # Tanpa centang "umumkan", rilis berstatus pre-release: belum terlihat oleh aplikasi guru.
+      - name: Masukkan ke daftar rilis
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSI: ${{ github.event.inputs.versi }}
+          CATATAN: ${{ github.event.inputs.catatan }}
+          UMUMKAN: ${{ github.event.inputs.umumkan }}
+          BUILD: ${{ github.run_number }}
+          REPO_RILIS: ${{ github.repository }}
+        run: |
+          python3 .github/scripts/buat_update_json.py dist
+          if [ "$UMUMKAN" = "true" ]; then STATUS="--latest"; else STATUS="--prerelease"; fi
+          gh release create "v${VERSI}-build${BUILD}" dist/*.apk dist/update.json \
+            --repo "$REPO_RILIS" --target "$GITHUB_SHA" \
+            --title "IQRAapp ${VERSI}" --notes-file dist/catatan.md "$STATUS"

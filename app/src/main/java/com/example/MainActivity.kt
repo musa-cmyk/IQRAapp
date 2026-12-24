@@ -20,8 +20,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +45,8 @@ import com.example.ui.admin.*
 import com.example.ui.auth.LoginScreen
 import com.example.ui.auth.TeacherRegistrationScreen
 import com.example.ui.teacher.*
+import com.example.ui.splash.AnimatedSplashScreen
+import com.example.ui.update.AppUpdateInfoButton
 import com.example.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -52,7 +56,30 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     setContent {
       MyApplicationTheme {
-        IqraAppRoot(onClearViewModelStore = { viewModelStore.clear() })
+        // Layar pembuka beranimasi ditumpuk di atas aplikasi. Pemeriksaan akun berjalan
+        // di bawahnya; saat selesai (dan animasi minimum tuntas) layar pembuka memudar,
+        // memperlihatkan halaman login/beranda yang sudah siap.
+        var showSplash by rememberSaveable { mutableStateOf(true) }
+        var startupCheckFinished by remember { mutableStateOf(false) }
+        // Setelah layar pembuka selesai (juga setelah layar diputar), kembalikan latar
+        // jendela dari hijau ke warna latar aplikasi.
+        LaunchedEffect(showSplash) {
+          if (!showSplash) {
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(AppBackground.toArgb()))
+          }
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+          IqraAppRoot(
+            onClearViewModelStore = { viewModelStore.clear() },
+            onStartupCheckFinished = { startupCheckFinished = true }
+          )
+          if (showSplash) {
+            AnimatedSplashScreen(
+              isReady = startupCheckFinished,
+              onFinished = { showSplash = false }
+            )
+          }
+        }
       }
     }
   }
@@ -73,7 +100,8 @@ enum class AdminTab {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IqraAppRoot(
-  onClearViewModelStore: () -> Unit = {}
+  onClearViewModelStore: () -> Unit = {},
+  onStartupCheckFinished: () -> Unit = {}
 ) {
   val authRepository = remember { AuthRepository() }
   val userRepository = remember { UserRepository() }
@@ -195,6 +223,7 @@ fun IqraAppRoot(
       startupNetworkError = "Terjadi kendala jaringan saat memverifikasi sesi akun."
     } finally {
       isCheckingSession = false
+      onStartupCheckFinished()
     }
   }
 
@@ -554,6 +583,9 @@ fun IqraAppRoot(
                   )
                 }
               }
+
+              // Pembaruan aplikasi: hanya muncul bila ada versi baru
+              AppUpdateInfoButton(onlyWhenAvailable = true)
 
               // Logout button in header
               IconButton(

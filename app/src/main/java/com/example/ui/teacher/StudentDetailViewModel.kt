@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AttendanceStats(
@@ -42,10 +43,20 @@ data class StudentDetailUiState(
   val lastResult: String = "-",
   val attendanceStats: AttendanceStats = AttendanceStats(),
   val currentTeacherUid: String = "",
+  /** uid -> nama, hanya untuk profil yang boleh dibaca akun ini. */
+  val teacherNames: Map<String, String> = emptyMap(),
   val isLoading: Boolean = true,
   val errorMessage: String? = null,
   val toastMessage: String? = null
-)
+) {
+  /**
+   * Nama guru penyimak untuk riwayat setoran. Rules hanya mengizinkan guru membaca profilnya
+   * sendiri (admin: semua), jadi guru lain ditampilkan menurut perannya, bukan ID-nya.
+   */
+  fun teacherLabel(record: SetoranDocument): String =
+    teacherNames[record.actualTeacherId]
+      ?: if (record.actualTeacherId != record.primaryTeacherId) "Guru pengganti" else "Guru kelompok"
+}
 
 class StudentDetailViewModel(
   private val studentId: String,
@@ -157,9 +168,23 @@ class StudentDetailViewModel(
             lastProgress = progress,
             lastResult = res
           )
+          loadTeacherNames(recordList)
         }
       }
     }
+  }
+
+  private val requestedTeacherIds = mutableSetOf<String>()
+
+  private fun loadTeacherNames(records: List<SetoranDocument>) {
+    records.map { it.actualTeacherId }.distinct()
+      .filter { it.isNotBlank() && requestedTeacherIds.add(it) }
+      .forEach { uid ->
+        viewModelScope.launch {
+          val name = userRepository.getUserProfile(uid).getOrNull()?.name?.takeIf { it.isNotBlank() } ?: return@launch
+          _uiState.update { it.copy(teacherNames = it.teacherNames + (uid to name)) }
+        }
+      }
   }
 
   fun updateSetoranRecord(

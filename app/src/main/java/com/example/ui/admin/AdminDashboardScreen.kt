@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -89,7 +90,10 @@ fun AdminDashboardScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = IslamicGreenDark,
-                maxLines = 1
+                // Dibatasi agar judul di kiri tidak patah di tengah kata pada huruf besar.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 92.dp)
               )
             }
           }
@@ -112,13 +116,13 @@ fun AdminDashboardScreen(
     // Summary Cards Grid (8 real stats from Firestore)
     item {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Guru Aktif",
             value = "${uiState.activeTeachersCount}",
             subtitle = "Terverifikasi",
             icon = Icons.Default.School,
-            modifier = Modifier.weight(1f).testTag("stat_guru_aktif"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_guru_aktif"),
             onClick = onNavigateToTeachers
           )
           StatCard(
@@ -128,18 +132,18 @@ fun AdminDashboardScreen(
             icon = Icons.Default.PersonAdd,
             iconTint = if (uiState.pendingTeachersCount > 0) StatusPending else IslamicGreenPrimary,
             iconBg = if (uiState.pendingTeachersCount > 0) StatusUlangBg else EmeraldLight,
-            modifier = Modifier.weight(1f).testTag("stat_guru_pending"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_guru_pending"),
             onClick = onNavigateToTeachers
           )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Siswa Aktif",
             value = "${uiState.activeStudentsCount}",
             subtitle = "Siswa aktif terdaftar",
             icon = Icons.Default.Groups,
-            modifier = Modifier.weight(1f).testTag("stat_siswa_aktif"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_siswa_aktif"),
             onClick = onNavigateToStudents
           )
           StatCard(
@@ -147,17 +151,17 @@ fun AdminDashboardScreen(
             value = "${uiState.activeGroupsCount}",
             subtitle = "Kelompok tahsin aktif",
             icon = Icons.Default.FolderShared,
-            modifier = Modifier.weight(1f).testTag("stat_kelompok_aktif")
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_kelompok_aktif")
           )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Total Setoran",
             value = "${uiState.totalSetoranCount}",
             subtitle = "Periode berjalan",
             icon = Icons.Default.MenuBook,
-            modifier = Modifier.weight(1f).testTag("stat_total_setoran"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_total_setoran"),
             onClick = onNavigateToReports
           )
           StatCard(
@@ -167,18 +171,18 @@ fun AdminDashboardScreen(
             icon = Icons.Default.CheckCircle,
             iconTint = StatusLanjut,
             iconBg = StatusLanjutBg,
-            modifier = Modifier.weight(1f).testTag("stat_setoran_hari_ini")
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_setoran_hari_ini")
           )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Rapor Final",
             value = "${uiState.reportCardFinalCount}",
             subtitle = "Selesai difinalisasi",
             icon = Icons.Default.Checklist,
             iconTint = StatusHadir,
-            modifier = Modifier.weight(1f).testTag("stat_rapor_final"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_rapor_final"),
             onClick = onNavigateToReports
           )
           StatCard(
@@ -187,7 +191,7 @@ fun AdminDashboardScreen(
             subtitle = "Perlu finalisasi guru",
             icon = Icons.Outlined.HourglassEmpty,
             iconTint = StatusPending,
-            modifier = Modifier.weight(1f).testTag("stat_rapor_draft"),
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_rapor_draft"),
             onClick = onNavigateToReports
           )
         }
