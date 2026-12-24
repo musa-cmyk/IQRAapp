@@ -32,9 +32,3 @@
 # Simpan nomor baris agar laporan crash di build rilis tetap bisa dibaca.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
-
-# Credential Manager (Google Password Manager) — dimuat lewat refleksi.
--if class androidx.credentials.CredentialManager
--keep class androidx.credentials.playservices.** {
-  *;
-}
