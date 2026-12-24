@@ -391,9 +391,10 @@ fun StudentDetailScreen(
               verticalAlignment = Alignment.CenterVertically
             ) {
               Text(
-                text = "ID Guru: ${record.actualTeacherId.take(8)}...",
+                text = "Penyimak: ${uiState.teacherLabel(record)}",
                 fontSize = 11.sp,
-                color = TextMuted
+                color = TextMuted,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
               )
 
               // Edit Setoran Action (Enforces: Period ACTIVE & actualTeacherId == current authenticated teacher)
