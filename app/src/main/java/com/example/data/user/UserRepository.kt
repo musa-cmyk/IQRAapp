@@ -86,7 +86,8 @@ class UserRepository {
       }
       if (snapshot != null && snapshot.exists()) {
         trySend(mapSnapshotToUserProfile(snapshot))
-      } else {
+      } else if (snapshot?.metadata?.isFromCache != true) {
+        // Hanya server yang bisa memastikan profil tidak ada; cache kosong saat offline bukan bukti.
         trySend(null)
       }
     }
