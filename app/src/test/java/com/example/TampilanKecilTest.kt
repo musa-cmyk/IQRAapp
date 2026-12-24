@@ -158,11 +158,15 @@ class TampilanKecilTest {
     ikonUtuh(3)
     samaTinggi("stat_card_kelompok", "stat_card_santri", "stat_card_setoran")
     samaTinggi("btn_quick_kelompok", "btn_quick_santri", "btn_quick_materi")
-    listOf("Kelompok", "Siswa", "Materi").forEach {
-      val teks = rule.onNodeWithText(it, useUnmergedTree = true).tataLetak()
-      assertEquals("$it satu baris", 1, teks.lineCount)
-      assertTrue("$it muat di tombol", !teks.didOverflowWidth)
-    }
+    mapOf("Kelompok" to "btn_quick_kelompok", "Siswa" to "btn_quick_santri", "Materi" to "btn_quick_materi")
+      .forEach { (label, tag) ->
+        val teks = rule.onNodeWithText(label, useUnmergedTree = true)
+        val layout = teks.tataLetak()
+        val lebarHuruf = with(rule.density) { (layout.getLineRight(0) - layout.getLineLeft(0)).toDp() }
+        val tombol = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        assertEquals("$label satu baris", 1, layout.lineCount)
+        assertTrue("$label ($lebarHuruf) muat di tombol (${tombol.width})", lebarHuruf <= tombol.width - 8.dp)
+      }
   }
 
   private fun admin(nama: String, skala: Float) {
