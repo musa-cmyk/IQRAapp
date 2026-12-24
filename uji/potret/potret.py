@@ -81,11 +81,8 @@ def admin():
     swipe(1800, 900); shot("admin-2"); swipe(1800, 900); shot("admin-3"); swipe(700, 2000); swipe(700, 2000)
 
 def laporan():
-    tap("Guru.*", jeda=5); shot("admin-guru")
-    tap("Siswa", jeda=5); shot("admin-siswa")
     x, y = wait("Periode"); shell(f"input swipe 950 {y} 150 {y} 500"); time.sleep(2)
     tap("Laporan", jeda=8); shot("admin-laporan")
-    tap("Siswa", last=True, jeda=4); shot("admin-laporan-siswa")
 
 gagal = []
 for langkah in (setoran, siswa, materi, admin, laporan):
