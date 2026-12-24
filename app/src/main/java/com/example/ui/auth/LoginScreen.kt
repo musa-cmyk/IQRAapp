@@ -394,6 +394,7 @@ fun LoginScreen(
   if (showSavedAccounts) {
     AlertDialog(
       onDismissRequest = { showSavedAccounts = false },
+      containerColor = AppSurface,
       title = { Text("Login tersimpan", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
       text = {
         Column(
