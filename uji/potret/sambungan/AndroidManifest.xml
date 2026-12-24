@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hanya dipakai saat memotret layar. Disalin ke app/src/release oleh workflow potret.yml, tidak pernah ikut rilis. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true">
+        <provider
+            android:name="com.example.SambunganContoh"
+            android:authorities="${applicationId}.sambungancontoh"
+            android:exported="false"
+            android:initOrder="50" />
+    </application>
+</manifest>
