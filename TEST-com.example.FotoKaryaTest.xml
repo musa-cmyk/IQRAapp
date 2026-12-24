@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.FotoKaryaTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T17:31:26.732Z" hostname="runnervmee2he" time="13.697">
+  <properties/>
+  <testcase name="studentDetail" classname="com.example.FotoKaryaTest" time="10.119"/>
+  <testcase name="dashboard" classname="com.example.FotoKaryaTest" time="0.588"/>
+  <testcase name="teacherHome" classname="com.example.FotoKaryaTest" time="0.525"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

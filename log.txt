@@ -1,0 +1,85 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :app:recordRoborazziDebug --tests *FotoKaryaTest*
+> Task :app:preBuild UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResources FROM-CACHE
+> Task :app:processDebugGoogleServices
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:processDebugNavigationResources FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :app:compileDebugNavigationResources FROM-CACHE
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugRFile FROM-CACHE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugResources
+> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/MainActivity.kt:599:33 'val Icons.Filled.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Logout.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/MainActivity.kt:733:41 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminAuditLogScreen.kt:255:11 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminAuditLogScreen.kt:266:13 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminDashboardScreen.kt:106:29 'val Icons.Filled.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Logout.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminDashboardScreen.kt:163:34 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminDashboardViewModel.kt:168:45 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminDashboardViewModel.kt:213:45 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminMaterialManagementScreen.kt:170:36 'val Icons.Filled.LibraryBooks: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.LibraryBooks.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminReportScreen.kt:148:34 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminReportViewModel.kt:79:62 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminTeacherManagementScreen.kt:335:13 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminTeacherManagementScreen.kt:432:13 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminTeacherManagementScreen.kt:484:75 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminTeacherManagementScreen.kt:530:15 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminTeacherManagementScreen.kt:741:22 'fun Modifier.menuAnchor(): Modifier' is deprecated. Use overload that takes MenuAnchorType and enabled parameters.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/AdminTeacherManagementScreen.kt:778:20 'fun Modifier.menuAnchor(): Modifier' is deprecated. Use overload that takes MenuAnchorType and enabled parameters.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/PdfReportPreviewScreen.kt:87:34 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/PdfReportPreviewScreen.kt:178:15 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/admin/PdfReportPreviewScreen.kt:179:15 'fun Divider(modifier: Modifier = ..., thickness: Dp = ..., color: Color = ...): Unit' is deprecated. Renamed to HorizontalDivider.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/auth/TeacherRegistrationScreen.kt:180:34 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/SetoranScreen.kt:819:38 'val Icons.Filled.NavigateNext: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.NavigateNext.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/StudentDetailScreen.kt:77:32 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/TeacherHomeScreen.kt:292:53 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/TeacherHomeScreen.kt:466:45 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/TeacherMaterialScreen.kt:121:47 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/TeacherMaterialScreen.kt:295:37 'val Icons.Filled.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.OpenInNew.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/teacher/TeacherReportCardScreen.kt:200:36 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/ui/update/AppUpdateInfo.kt:264:17 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:8:63 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:9:72 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:32:39 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:38:39 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:39:40 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:40:38 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:41:39 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:62:40 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/IQRAapp/IQRAapp/app/src/main/java/com/example/util/DateUtils.kt:63:39 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:recordRoborazziDebug
+> Task :app:finalizeTestRoborazziDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798133409054.json
+
+BUILD SUCCESSFUL in 1m 39s
+32 actionable tasks: 25 executed, 7 from cache
+Configuration cache entry stored.
