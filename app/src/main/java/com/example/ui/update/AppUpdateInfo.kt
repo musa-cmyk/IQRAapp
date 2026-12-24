@@ -43,6 +43,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.BuildConfig
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateManager.CheckResult
@@ -53,18 +56,28 @@ import com.example.ui.theme.StatusAlpha
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
+private const val CHECK_INTERVAL_MS = 30 * 60_000L
+private const val RETRY_INTERVAL_MS = 60_000L
+
 /**
- * Ikon info (i) dengan titik merah bila ada versi baru. Memeriksa pembaruan saat layar tampil;
- * gagal/offline tidak mengganggu pengguna. Ketuk untuk melihat info dan memperbarui.
+ * Ikon info (i) dengan titik merah bila ada versi baru. Memeriksa pembaruan setiap kali aplikasi
+ * dibuka, termasuk kembali dari latar belakang, dan berkala selama tetap terbuka.
+ * Gagal/offline tidak mengganggu pengguna. Ketuk untuk melihat info dan memperbarui.
  *
  * @param onlyWhenAvailable sembunyikan ikon selama tidak ada versi baru (untuk header yang sempit).
+ * @param check pemeriksa pembaruan; hanya diganti oleh tes.
  */
 @Composable
-fun AppUpdateInfoButton(modifier: Modifier = Modifier, onlyWhenAvailable: Boolean = false) {
+fun AppUpdateInfoButton(
+  modifier: Modifier = Modifier,
+  onlyWhenAvailable: Boolean = false,
+  check: (suspend () -> CheckResult)? = null
+) {
   val context = LocalContext.current
   val manager = remember { AppUpdateManager(context) }
   val scope = rememberCoroutineScope()
@@ -78,9 +91,16 @@ fun AppUpdateInfoButton(modifier: Modifier = Modifier, onlyWhenAvailable: Boolea
   var error by remember { mutableStateOf<String?>(null) }
   var pendingApk by remember { mutableStateOf<File?>(null) }
 
-  LaunchedEffect(checkTrigger) {
-    result = null
-    result = manager.check()
+  val lifecycleOwner = LocalLifecycleOwner.current
+  LaunchedEffect(checkTrigger, lifecycleOwner) {
+    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      while (true) {
+        val latest = check?.invoke() ?: manager.check()
+        // Gangguan jaringan sesaat tidak menghapus kabar pembaruan yang sudah diketahui.
+        if (latest != CheckResult.Failed || result !is CheckResult.Available) result = latest
+        delay(if (latest == CheckResult.Failed) RETRY_INTERVAL_MS else CHECK_INTERVAL_MS)
+      }
+    }
   }
 
   fun openInstaller(apk: File) {
@@ -214,7 +234,10 @@ fun AppUpdateInfoButton(modifier: Modifier = Modifier, onlyWhenAvailable: Boolea
           ) { Text(if (isDownloading) "Mengunduh..." else "Perbarui sekarang") }
         } else {
           TextButton(
-            onClick = { checkTrigger++ },
+            onClick = {
+              result = null
+              checkTrigger++
+            },
             enabled = result != null,
             modifier = Modifier.testTag("btn_check_update")
           ) { Text("Periksa lagi") }
