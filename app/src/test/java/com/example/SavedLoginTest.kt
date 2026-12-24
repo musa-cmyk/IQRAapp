@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -94,11 +97,22 @@ class SavedLoginTest {
         MyApplicationTheme { LoginScreen({}, {}, savedLogin = m) }
       }
     }
-    rule.onRoot().captureRoboImage(filePath = "build/foto/login-tersimpan.png")
-    rule.onNodeWithText("Admin Contoh", useUnmergedTree = true).assertExists()
+    rule.onRoot().captureRoboImage(filePath = "build/foto/login-1.png")
+    // Tertutup: tidak ada nama maupun email akun di layar
+    rule.onAllNodesWithTag("saved_account_row").assertCountEquals(0)
+    rule.onAllNodesWithText("contoh", substring = true, ignoreCase = true).assertCountEquals(0)
+
+    rule.onNodeWithTag("btn_saved_accounts").performScrollTo().performClick()
+    rule.onNode(isDialog()).captureRoboImage(filePath = "build/foto/login-2.png")
     rule.onAllNodesWithTag("saved_account_row").assertCountEquals(2)
-    rule.onNodeWithContentDescription("Hapus login tersimpan admin@contoh.id").performScrollTo().performClick()
+    rule.onNodeWithText("Admin Contoh", useUnmergedTree = true).assertExists()
+
+    rule.onNodeWithContentDescription("Hapus login tersimpan admin@contoh.id").performClick()
     rule.onAllNodesWithTag("saved_account_row").assertCountEquals(1)
     assertEquals(1, m.accounts().size)
+
+    // Akun terakhir dihapus: jendela dan tombolnya ikut hilang
+    rule.onNodeWithContentDescription("Hapus login tersimpan", substring = true).performClick()
+    rule.onAllNodesWithTag("btn_saved_accounts").assertCountEquals(0)
   }
 }

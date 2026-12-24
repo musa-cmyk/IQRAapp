@@ -49,7 +49,11 @@ fun LoginScreen(
 ) {
   val context = LocalContext.current
 
-  var email by remember { mutableStateOf(savedLogin.lastEmail) }
+  var savedAccounts by remember { mutableStateOf(savedLogin.accounts()) }
+  var showSavedAccounts by remember { mutableStateOf(false) }
+
+  // Akun tersimpan tidak ditampilkan di layar utama, jadi email juga tidak diisikan otomatis.
+  var email by remember { mutableStateOf(if (savedAccounts.isEmpty()) savedLogin.lastEmail else "") }
   var password by remember { mutableStateOf("") }
   var isPasswordVisible by remember { mutableStateOf(false) }
 
@@ -58,7 +62,6 @@ fun LoginScreen(
 
   // Simpan login di perangkat
   var rememberLogin by remember { mutableStateOf(savedLogin.rememberLogin) }
-  var savedAccounts by remember { mutableStateOf(savedLogin.accounts()) }
 
   // Lupa kata sandi
   var showResetDialog by remember { mutableStateOf(false) }
@@ -339,23 +342,15 @@ fun LoginScreen(
           }
 
           if (savedAccounts.isNotEmpty()) {
-            Text(
-              text = "Login tersimpan",
-              fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = TextSecondary,
-              modifier = Modifier.padding(top = 4.dp)
-            )
-            savedAccounts.forEach { account ->
-              SavedAccountRow(
-                account = account,
-                enabled = !isLoading,
-                onClick = { loginWithSaved(account) },
-                onRemove = {
-                  savedLogin.remove(account.email)
-                  savedAccounts = savedLogin.accounts()
-                }
-              )
+            TextButton(
+              onClick = { showSavedAccounts = true },
+              enabled = !isLoading,
+              colors = ButtonDefaults.textButtonColors(contentColor = IslamicGreenPrimary),
+              modifier = Modifier.align(Alignment.CenterHorizontally).testTag("btn_saved_accounts")
+            ) {
+              Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Login tersimpan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
           }
         }
@@ -393,6 +388,40 @@ fun LoginScreen(
         .align(Alignment.TopEnd)
         .statusBarsPadding()
         .padding(top = 4.dp, end = 8.dp)
+    )
+  }
+
+  if (showSavedAccounts) {
+    AlertDialog(
+      onDismissRequest = { showSavedAccounts = false },
+      containerColor = AppSurface,
+      title = { Text("Login tersimpan", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+      text = {
+        Column(
+          modifier = Modifier.verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          Text("Ketuk akun untuk langsung masuk.", fontSize = 13.sp, color = TextSecondary)
+          savedAccounts.forEach { account ->
+            SavedAccountRow(
+              account = account,
+              enabled = !isLoading,
+              onClick = {
+                showSavedAccounts = false
+                loginWithSaved(account)
+              },
+              onRemove = {
+                savedLogin.remove(account.email)
+                savedAccounts = savedLogin.accounts()
+                if (savedAccounts.isEmpty()) showSavedAccounts = false
+              }
+            )
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showSavedAccounts = false }) { Text("Tutup", color = IslamicGreenPrimary) }
+      }
     )
   }
 
