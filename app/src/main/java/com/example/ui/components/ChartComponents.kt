@@ -50,7 +50,8 @@ fun SimpleBarChart(
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .height(130.dp),
+          // Tinggi minimum, bukan tetap: nama hari tidak terpotong saat huruf HP diperbesar.
+          .heightIn(min = 130.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
       ) {
@@ -65,7 +66,9 @@ fun SimpleBarChart(
               text = "$value",
               fontSize = 10.sp,
               fontWeight = FontWeight.Bold,
-              color = TextSecondary
+              color = TextSecondary,
+              maxLines = 1,
+              softWrap = false
             )
             Spacer(modifier = Modifier.height(4.dp))
             Box(
@@ -78,7 +81,10 @@ fun SimpleBarChart(
             Text(
               text = label,
               fontSize = 10.sp,
-              color = TextSecondary
+              color = TextSecondary,
+              // Selalu satu baris agar semua batang berdiri di garis dasar yang sama.
+              maxLines = 1,
+              softWrap = false
             )
           }
         }

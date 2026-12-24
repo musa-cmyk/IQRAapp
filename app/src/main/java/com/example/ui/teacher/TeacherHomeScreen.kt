@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -148,7 +149,7 @@ fun TeacherHomeScreen(
     // 2. Ringkasan Aktivitas / Stat Cards (#28)
     item {
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
         StatCard(
@@ -158,8 +159,10 @@ fun TeacherHomeScreen(
           icon = Icons.Default.Groups,
           iconBg = EmeraldLight,
           iconTint = IslamicGreenPrimary,
+          iconAboveTitle = true,
           modifier = Modifier
             .weight(1f)
+            .fillMaxHeight()
             .clickable { onNavigateToGroups() }
             .testTag("stat_card_kelompok")
         )
@@ -171,8 +174,10 @@ fun TeacherHomeScreen(
           icon = Icons.Default.Person,
           iconBg = Color(0xFFEFF6FF),
           iconTint = Color(0xFF2563EB),
+          iconAboveTitle = true,
           modifier = Modifier
             .weight(1f)
+            .fillMaxHeight()
             .clickable { onNavigateToStudents() }
             .testTag("stat_card_santri")
         )
@@ -184,8 +189,10 @@ fun TeacherHomeScreen(
           icon = Icons.Default.CheckCircle,
           iconBg = Color(0xFFFEF3C7),
           iconTint = GoldDark,
+          iconAboveTitle = true,
           modifier = Modifier
             .weight(1f)
+            .fillMaxHeight()
             .clickable { onNavigateToSetoran() }
             .testTag("stat_card_setoran")
         )
@@ -217,7 +224,7 @@ fun TeacherHomeScreen(
             )
             StatusBadge(
               text = if (uiState.hasActivePeriod) "Aktif" else "Tutup",
-              statusType = if (uiState.hasActivePeriod) "Aktif" else "Tutup"
+              statusType = if (uiState.hasActivePeriod) "ACTIVE" else "CLOSED"
             )
           }
 
@@ -280,47 +287,9 @@ fun TeacherHomeScreen(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-          OutlinedButton(
-            onClick = { onNavigateToGroups() },
-            modifier = Modifier
-              .weight(1f)
-              .testTag("btn_quick_kelompok"),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, BorderSubtle),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
-          ) {
-            Icon(Icons.Default.Groups, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Kelompok", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-          }
-
-          OutlinedButton(
-            onClick = { onNavigateToStudents() },
-            modifier = Modifier
-              .weight(1f)
-              .testTag("btn_quick_santri"),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, BorderSubtle),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
-          ) {
-            Icon(Icons.Default.People, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Siswa", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-          }
-
-          OutlinedButton(
-            onClick = { onNavigateToMaterials() },
-            modifier = Modifier
-              .weight(1f)
-              .testTag("btn_quick_materi"),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, BorderSubtle),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
-          ) {
-            Icon(Icons.Default.MenuBook, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Materi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-          }
+          QuickActionButton("Kelompok", Icons.Default.Groups, onNavigateToGroups, Modifier.weight(1f).testTag("btn_quick_kelompok"))
+          QuickActionButton("Siswa", Icons.Default.People, onNavigateToStudents, Modifier.weight(1f).testTag("btn_quick_santri"))
+          QuickActionButton("Materi", Icons.Default.MenuBook, onNavigateToMaterials, Modifier.weight(1f).testTag("btn_quick_materi"))
         }
       }
     }
@@ -543,6 +512,32 @@ fun TeacherHomeScreen(
 
     item {
       Spacer(modifier = Modifier.height(24.dp))
+    }
+  }
+}
+
+/** Ikon di atas teks agar label utuh satu baris walaupun layar sempit atau huruf diperbesar. */
+@Composable
+private fun QuickActionButton(
+  label: String,
+  icon: ImageVector,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  OutlinedButton(
+    onClick = onClick,
+    modifier = modifier,
+    shape = RoundedCornerShape(10.dp),
+    border = BorderStroke(1.dp, BorderSubtle),
+    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+  ) {
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+      Icon(icon, contentDescription = null, tint = IslamicGreenPrimary, modifier = Modifier.size(18.dp))
+      Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
   }
 }

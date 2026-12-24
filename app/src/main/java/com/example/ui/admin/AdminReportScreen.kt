@@ -116,30 +116,30 @@ fun AdminReportScreen(
     // Summary Section: Guru, Siswa, Kelompok, Total Setoran
     item {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Total Guru",
             value = "${uiState.totalTeachers}",
             subtitle = "Pengajar terlibat",
             icon = Icons.Default.School,
-            modifier = Modifier.weight(1f).testTag("stat_report_guru")
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_report_guru")
           )
           StatCard(
             title = "Total Siswa",
             value = "${uiState.totalStudents}",
             subtitle = "Siswa aktif terdaftar",
             icon = Icons.Default.Groups,
-            modifier = Modifier.weight(1f).testTag("stat_report_siswa")
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_report_siswa")
           )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           StatCard(
             title = "Kelompok Tahsin",
             value = "${uiState.totalGroups}",
             subtitle = "Rombongan belajar",
             icon = Icons.Default.FolderShared,
-            modifier = Modifier.weight(1f).testTag("stat_report_kelompok")
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_report_kelompok")
           )
           StatCard(
             title = "Total Setoran",
@@ -147,7 +147,7 @@ fun AdminReportScreen(
             subtitle = "Tilawah tercatat",
             icon = Icons.Default.MenuBook,
             iconTint = IslamicGreenPrimary,
-            modifier = Modifier.weight(1f).testTag("stat_report_setoran")
+            modifier = Modifier.weight(1f).fillMaxHeight().testTag("stat_report_setoran")
           )
         }
       }
