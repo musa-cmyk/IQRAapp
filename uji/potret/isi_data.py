@@ -19,9 +19,9 @@ def nilai(v):
     return {"stringValue": v}
 
 tulis = []
-def dok(koleksi, id, **isi):
-    nama = f"projects/{PROYEK}/databases/(default)/documents/{koleksi}/{id}"
-    tulis.append({"update": {"name": nama, "fields": {k: nilai(v) for k, v in isi.items()}}})
+def dok(koleksi, kunci, /, **isi):
+    alamat = f"projects/{PROYEK}/databases/(default)/documents/{koleksi}/{kunci}"
+    tulis.append({"update": {"name": alamat, "fields": {k: nilai(v) for k, v in isi.items()}}})
 
 def akun(uid, nama, email, role="TEACHER", status="ACTIVE", nip="0000"):
     kirim(f"http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/{PROYEK}/accounts",
