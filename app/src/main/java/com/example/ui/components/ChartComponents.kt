@@ -199,6 +199,7 @@ fun StudentDevelopmentLineChart(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressStageBreakdown(
   modifier: Modifier = Modifier,
@@ -260,9 +261,11 @@ fun ProgressStageBreakdown(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      Row(
+      // Turun ke baris berikutnya bila tidak muat, bukan memampatkan teks.
+      FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
       ) {
         displayStages.forEach { (label, count, color) ->
           Row(
@@ -277,7 +280,9 @@ fun ProgressStageBreakdown(
             Text(
               text = "$label ($count)",
               fontSize = 10.sp,
-              color = TextSecondary
+              color = TextSecondary,
+              maxLines = 1,
+              softWrap = false
             )
           }
         }

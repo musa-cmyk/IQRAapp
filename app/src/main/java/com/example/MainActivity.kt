@@ -46,6 +46,7 @@ import com.example.ui.auth.LoginScreen
 import com.example.ui.auth.TeacherRegistrationScreen
 import com.example.ui.teacher.*
 import com.example.ui.splash.AnimatedSplashScreen
+import com.example.ui.update.AppUpdateInfoButton
 import com.example.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -582,6 +583,9 @@ fun IqraAppRoot(
                   )
                 }
               }
+
+              // Pembaruan aplikasi: hanya muncul bila ada versi baru
+              AppUpdateInfoButton(onlyWhenAvailable = true)
 
               // Logout button in header
               IconButton(

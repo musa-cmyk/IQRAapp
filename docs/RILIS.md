@@ -47,19 +47,11 @@ Jika stempel ini hilang, APK baru **tidak bisa** dipasang sebagai update di HP g
 (guru harus uninstall lalu pasang ulang; data tidak hilang karena tersimpan di Firebase).
 Tombol "Buat Keystore" sengaja **menolak** membuat stempel baru jika `KEYSTORE_BASE64` sudah ada.
 
-### A5. Siapkan pembaruan lewat aplikasi (ikon info "i" di layar login)
-APK untuk pembaruan disimpan di repo publik terpisah yang **hanya berisi APK**, sehingga repo kode
-ini tetap bisa private.
+### A5. Pembaruan lewat aplikasi (ikon info "i")
+Tidak perlu persiapan. Aplikasi membaca **daftar rilis (Releases)** repo ini.
 
-1. Buat repo baru: github.com/new → **Repository name** `iqraapp-rilis` → **Public** →
-   centang **Add a README file** → **Create repository**.
-2. Buat token: foto profil → **Settings → Developer settings → Personal access tokens →
-   Fine-grained tokens → Generate new token**.
-   - **Expiration**: maksimal 1 tahun (setelah itu buat ulang dan ganti secret-nya).
-   - **Repository access**: *Only select repositories* → `iqraapp-rilis` saja.
-   - **Permissions → Repository permissions → Contents**: *Read and write*.
-3. Di repo **IQRAapp** → Settings → Secrets and variables → Actions → **New repository secret**:
-   Name `RILIS_TOKEN`, Secret: tempel token tadi.
+> **Repo harus tetap publik.** Jika dikunci (private), aplikasi guru tidak bisa memeriksa atau
+> mengunduh pembaruan. Aplikasinya sendiri tetap berjalan normal.
 
 ---
 
@@ -70,11 +62,11 @@ ini tetap bisa private.
    - **Apa yang baru**, pisahkan dengan titik koma, contoh `Layar pembuka baru; Perbaikan login`.
    - **Langsung umumkan**: biarkan kosong supaya bisa diuji dulu.
 2. Tunggu ±5–8 menit sampai ✅.
-3. **Uji di HP Anda**: buka github.com/musa-cmyk/iqraapp-rilis/releases, unduh `.apk` versi itu, pasang,
+3. **Uji di HP Anda**: buka github.com/musa-cmyk/IQRAapp/releases, unduh `.apk` versi itu, pasang,
    lalu coba login admin dan guru, simpan setoran, buat rapor, buat PDF.
 4. **Umumkan ke guru**: di halaman rilis itu klik ikon pensil (Edit) → hilangkan centang
    **Set as a pre-release** → centang **Set as the latest release** → **Update release**.
-   Sejak itu ikon "i" di layar login guru menampilkan titik merah dan tombol **Perbarui sekarang**.
+   Sejak itu ikon "i" bertitik merah muncul di layar login dan di bagian atas aplikasi, dengan tombol **Perbarui sekarang**.
 
 Jika ada masalah setelah diumumkan, rilis perbaikan dengan versi baru. Android tidak bisa
 menurunkan versi.

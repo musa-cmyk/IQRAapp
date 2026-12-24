@@ -26,6 +26,7 @@ import com.example.model.firestore.GroupDocument
 import com.example.model.firestore.PeriodDocument
 import com.example.model.firestore.SetoranDocument
 import com.example.model.firestore.StudentAssignmentDocument
+import com.example.model.firestore.StudentDocument
 import com.example.ui.admin.AdminDashboardScreen
 import com.example.ui.admin.AdminDashboardUiState
 import com.example.ui.admin.AdminDashboardViewModel
@@ -33,6 +34,9 @@ import com.example.ui.admin.AdminReportScreen
 import com.example.ui.admin.AdminReportUiState
 import com.example.ui.admin.AdminReportViewModel
 import com.example.ui.components.SimpleBarChart
+import com.example.ui.teacher.StudentDetailScreen
+import com.example.ui.teacher.StudentDetailUiState
+import com.example.ui.teacher.StudentDetailViewModel
 import com.example.ui.teacher.TeacherHomeScreen
 import com.example.ui.teacher.TeacherHomeUiState
 import com.example.ui.teacher.TeacherHomeViewModel
@@ -155,6 +159,10 @@ class TampilanKecilTest {
       )
     ) { TeacherHomeScreen({}, {}, {}, {}, {}, viewModel = vm) }
 
+    val setoran = rule.onNodeWithText("Input Setoran & Kehadiran Cepat", useUnmergedTree = true)
+    val tombolSetoran = rule.onNodeWithTag("btn_shortcut_setoran").getUnclippedBoundsInRoot()
+    val tinggiTeks = with(rule.density) { setoran.tataLetak().multiParagraph.height.toDp() }
+    assertTrue("tombol setoran terpotong", tinggiTeks <= tombolSetoran.height)
     ikonUtuh(3)
     samaTinggi("stat_card_kelompok", "stat_card_santri", "stat_card_setoran")
     samaTinggi("btn_quick_kelompok", "btn_quick_santri", "btn_quick_materi")
@@ -179,6 +187,9 @@ class TampilanKecilTest {
         weeklySetoranChart = hari, stageCounts = mapOf("Iqra 1" to 9, "Iqra 2" to 14, "Iqra 3" to 18)
       )
     ) { AdminDashboardScreen({}, {}, {}, {}, viewModel = vm) }
+    val judul = rule.onNodeWithText("Dashboard IQRAapp").tataLetak()
+    assertTrue("judul patah di tengah kata", judul.getLineEnd(0, visibleEnd = true) in listOf(9, 17))
+    rule.onNodeWithText("Al-Qur'an (0)", useUnmergedTree = true).let { assertEquals(1, it.tataLetak().lineCount) }
     ikonUtuh(8)
     samaTinggi("stat_guru_aktif", "stat_guru_pending")
     samaTinggi("stat_siswa_aktif", "stat_kelompok_aktif")
@@ -200,6 +211,25 @@ class TampilanKecilTest {
     samaTinggi("stat_report_guru", "stat_report_siswa")
     samaTinggi("stat_report_kelompok", "stat_report_setoran")
     grafikRapi()
+  }
+
+  @Test
+  fun riwayatMenampilkanNamaGuru() {
+    fun rekam(id: String, guru: String) = SetoranDocument(
+      id = id, periodId = "p", studentId = "a", primaryTeacherId = "g1", actualTeacherId = guru,
+      iqraLevel = 4, iqraPage = 12, result = "LANJUT", recordedAt = Timestamp(Date())
+    )
+    val vm = StudentDetailViewModel("a")
+    gambar(
+      "riwayat-360-besar", 1.3f, vm,
+      StudentDetailUiState(
+        student = StudentDocument(id = "a", name = "Siswa Contoh A", className = "2"), groupName = "Kelompok Melati",
+        records = listOf(rekam("1", "g1"), rekam("2", "g2")), teacherNames = mapOf("g1" to "Ustadzah Contoh"),
+        isLoading = false
+      )
+    ) { StudentDetailScreen("a", {}, {}, viewModel = vm) }
+    rule.onNodeWithText("Penyimak: Ustadzah Contoh", useUnmergedTree = true).assertExists()
+    rule.onNodeWithText("Penyimak: Guru pengganti", useUnmergedTree = true).assertExists()
   }
 
   @Test fun guru360() = guru("360", 1f)

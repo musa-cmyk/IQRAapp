@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -89,7 +90,10 @@ fun AdminDashboardScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = IslamicGreenDark,
-                maxLines = 1
+                // Dibatasi agar judul di kiri tidak patah di tengah kata pada huruf besar.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 92.dp)
               )
             }
           }

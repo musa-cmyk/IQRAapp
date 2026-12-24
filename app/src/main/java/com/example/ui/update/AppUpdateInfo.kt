@@ -60,9 +60,11 @@ import java.util.Locale
 /**
  * Ikon info (i) dengan titik merah bila ada versi baru. Memeriksa pembaruan saat layar tampil;
  * gagal/offline tidak mengganggu pengguna. Ketuk untuk melihat info dan memperbarui.
+ *
+ * @param onlyWhenAvailable sembunyikan ikon selama tidak ada versi baru (untuk header yang sempit).
  */
 @Composable
-fun AppUpdateInfoButton(modifier: Modifier = Modifier) {
+fun AppUpdateInfoButton(modifier: Modifier = Modifier, onlyWhenAvailable: Boolean = false) {
   val context = LocalContext.current
   val manager = remember { AppUpdateManager(context) }
   val scope = rememberCoroutineScope()
@@ -122,7 +124,7 @@ fun AppUpdateInfoButton(modifier: Modifier = Modifier) {
 
   val available = (result as? CheckResult.Available)?.manifest
 
-  Box(modifier = modifier) {
+  if (available != null || !onlyWhenAvailable) Box(modifier = modifier) {
     IconButton(onClick = { showDialog = true }, modifier = Modifier.testTag("btn_app_info")) {
       Icon(
         Icons.Outlined.Info,

@@ -2,9 +2,9 @@ package com.example.data.update
 
 import org.json.JSONObject
 
-/** Alamat sumber pembaruan. Repo publik ini HANYA berisi APK rilis, bukan kode aplikasi. */
+/** Alamat sumber pembaruan: daftar rilis repo IQRAapp (repo harus publik agar bisa dibaca aplikasi). */
 object UpdateConfig {
-  private const val RELEASES = "https://github.com/musa-cmyk/iqraapp-rilis/releases"
+  private const val RELEASES = "https://github.com/musa-cmyk/IQRAapp/releases"
   const val MANIFEST_URL = "$RELEASES/latest/download/update.json"
   const val APK_URL_PREFIX = "$RELEASES/download/"
 }
