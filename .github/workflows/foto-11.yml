@@ -10,8 +10,22 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bangun APK perbaikan (rilis, kunci sekali pakai, mengaku versi 6)
+        run: |
+          mkdir -p apk hasil; set -o pipefail
+          cat > app/google-services.json <<'J'
+          {"project_info":{"project_number":"1","project_id":"contoh-foto","storage_bucket":"contoh-foto.invalid"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.musa.iqraapp"}},"oauth_client":[],"api_key":[{"current_key":"contoh"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}
+          J
+          cp .env.example .env; chmod +x gradlew
+          ./gradlew :app:assembleRelease -PappVersionCode=6 -PappVersionName=1.4-uji --no-daemon 2>&1 | tail -40 > hasil/build.log || { cat hasil/build.log; exit 1; }
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); IN=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          keytool -genkeypair -keystore k.jks -storepass sekali-pakai -keypass sekali-pakai -alias u -keyalg RSA -validity 2 -dname CN=uji
+          $BT/zipalign -f 4 "$IN" apk/a.apk; $BT/apksigner sign --ks k.jks --ks-pass pass:sekali-pakai --out apk/baru.apk apk/a.apk
+          rm -f k.jks
       - run: |
-          mkdir -p apk hasil
           curl -sSLf -o apk/v14.apk https://github.com/musa-cmyk/IQRAapp/releases/download/v1.4-build6/IQRAapp-v1.4-build6.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -21,7 +35,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash .github/scripts/uji_titik.sh apk/v14.apk rilis14
+          script: bash .github/scripts/uji_titik.sh apk/baru.apk perbaikan
       - if: always()
         run: |
           cd hasil && git init -q -b hasil-foto-11 && git add -A && git -c user.name="robot foto" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Hasil uji titik merah"
