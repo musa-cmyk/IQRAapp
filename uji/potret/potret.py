@@ -24,7 +24,7 @@ def wait(t, sec=60, last=False):
         if p: return p
         time.sleep(1)
     shot("gagal"); print("TEKS:", re.findall(r'(?:text|content-desc)="([^"]+)"', ui()))
-    print(sh("logcat", "-d", "-t", "400", "*:W")[-6000:]); sys.exit(f"tidak ditemukan: {t}")
+    print(sh("logcat", "-d", "-t", "400", "*:W")[-6000:]); raise LookupError(f"tidak ditemukan: {t}")
 def tap(t, sec=60, last=False, jeda=2): p = wait(t, sec, last); shell(f"input tap {p[0]} {p[1]}"); time.sleep(jeda)
 def swipe(a, b): shell(f"input swipe 540 {a} 540 {b} 900"); time.sleep(1.5)
 def bilah_bersih():
@@ -53,27 +53,42 @@ masuk("guru1@contoh.id")
 wait("Assalamu.*", 90); time.sleep(8); bilah_bersih(); shot("beranda")
 swipe(1800, 700); shot("beranda-2")
 
-tap("Setoran", last=True, jeda=5); shot("setoran-0")
-tap("Pelangi Rimba|Mentari Senja|Langit Biru", jeda=4); shot("setoran-1")
-swipe(1800, 900); shot("setoran-2")
-swipe(1800, 600); shot("setoran-3")
-tap("Simpan.*", jeda=6); shot("setoran-4")
+def setoran():
+    tap("Setoran", last=True, jeda=5)
+    shell("input swipe 950 1104 250 1104 700"); time.sleep(2); tap("Langit", jeda=4); shot("setoran-1")
+    swipe(1700, 1250); shot("setoran-2")
+    swipe(1700, 600); shot("setoran-3")
+    tap("Simpan Setoran", jeda=6); shot("setoran-4")
 
-tap("Kelompok", last=True, jeda=5); shot("kelompok")
-tap("Siswa", last=True, jeda=5); shot("siswa")
-tap("Bintang Pagi", jeda=6); shot("detail")
-swipe(1800, 900); shot("detail-2")
-tap("Report Card", jeda=7) if find("Report Card") else (swipe(700, 2000), tap("Report Card", jeda=7)); shot("rapor")
-swipe(1800, 900); shot("rapor-2")
-shell("input keyevent BACK"); time.sleep(2); shell("input keyevent BACK"); time.sleep(2)
-tap("Materi", last=True, jeda=5); shot("materi")
+def siswa():
+    tap("Kelompok", last=True, jeda=5); shot("kelompok")
+    tap("Siswa", last=True, jeda=5); shot("siswa")
+    tap("Bintang Pagi", jeda=6); shot("detail")
+    swipe(1800, 900); shot("detail-2")
+    swipe(700, 2000); tap("Report Card", jeda=7); shot("rapor")
+    swipe(1800, 900); shot("rapor-2")
 
-tap("Keluar / Ganti Akun", jeda=5); wait("Masuk ke IQRAapp"); shot("login-tersimpan")
-masuk("admin@contoh.id")
-wait("Dashboard IQRAapp", 90); time.sleep(8); bilah_bersih(); shot("admin")
-swipe(1800, 900); shot("admin-2"); swipe(1800, 900); shot("admin-3"); swipe(700, 2000); swipe(700, 2000)
-tap("Guru.*", jeda=5); shot("admin-guru")
-tap("Siswa", jeda=5); shot("admin-siswa")
-shell("input swipe 950 420 150 420 500"); time.sleep(2)
-tap("Laporan", jeda=8); shot("admin-laporan")
-tap("Siswa", last=True, jeda=4); shot("admin-laporan-siswa")
+def materi():
+    for _ in range(3):
+        if find("Materi"): break
+        shell("input keyevent BACK"); time.sleep(3)
+    tap("Materi", last=True, jeda=5); shot("materi")
+
+def admin():
+    tap("Keluar / Ganti Akun", jeda=5); wait("Masuk ke IQRAapp"); shot("login-tersimpan")
+    masuk("admin@contoh.id")
+    wait("Dashboard IQRAapp", 90); time.sleep(8); bilah_bersih(); shot("admin")
+    swipe(1800, 900); shot("admin-2"); swipe(1800, 900); shot("admin-3"); swipe(700, 2000); swipe(700, 2000)
+
+def laporan():
+    tap("Guru.*", jeda=5); shot("admin-guru")
+    tap("Siswa", jeda=5); shot("admin-siswa")
+    x, y = wait("Periode"); shell(f"input swipe 950 {y} 150 {y} 500"); time.sleep(2)
+    tap("Laporan", jeda=8); shot("admin-laporan")
+    tap("Siswa", last=True, jeda=4); shot("admin-laporan-siswa")
+
+gagal = []
+for langkah in (setoran, siswa, materi, admin, laporan):
+    try: langkah()
+    except LookupError as e: gagal.append(f"{langkah.__name__}: {e}")
+if gagal: sys.exit("\n".join(gagal))

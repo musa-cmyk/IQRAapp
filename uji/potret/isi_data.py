@@ -37,8 +37,8 @@ ganjil = now.month >= 7
 tahun = now.year if ganjil else now.year - 1
 P = "periode1"
 dok("periods", P, id=P, name=f"Semester {'Ganjil' if ganjil else 'Genap'}", academicYear=f"{tahun}/{tahun + 1}", status="ACTIVE", createdBy="admin1",
-    startAt=dt.datetime(now.year, 7 if ganjil else 1, 13, 3, tzinfo=dt.timezone.utc),
-    endAt=dt.datetime(now.year, 12 if ganjil else 6, 30, 3, tzinfo=dt.timezone.utc), createdAt=now, updatedAt=now)
+    startAt=dt.datetime(now.year, 7 if ganjil else 1, 13, now.hour, tzinfo=dt.timezone.utc),
+    endAt=dt.datetime(now.year, 12 if ganjil else 6, 30, now.hour, tzinfo=dt.timezone.utc), createdAt=now, updatedAt=now)
 
 KELOMPOK = [
     ("k1", "Kelompok Melati", "guru1", "2A", ["Awan Cerah", "Bintang Pagi", "Embun Lestari", "Fajar Jingga", "Kenari Riang", "Langit Biru", "Mentari Senja", "Pelangi Rimba"]),
