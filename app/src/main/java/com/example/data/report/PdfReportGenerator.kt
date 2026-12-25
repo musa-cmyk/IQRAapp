@@ -8,10 +8,13 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.example.model.SchoolProfile
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 object PdfReportGenerator {
+  private val INDONESIAN = Locale("id", "ID")
 
   fun generatePdf(context: Context, reportData: PeriodReportData): File {
     val document = PdfDocument()
@@ -85,26 +88,30 @@ object PdfReportGenerator {
 
     var y = 40f
 
-    // 1. Kop Surat
+    // 1. Kop Surat (diisi admin; bagian yang kosong tidak dicetak)
+    val school = data.school
+    val contentWidth = width - 80f
     paint.textAlign = Paint.Align.CENTER
-    paint.color = greenColor
-    paint.textSize = 14f
-    paint.isFakeBoldText = true
-    canvas.drawText("SEKOLAH ISLAM TERPADU IQRA", width / 2f, y, paint)
+    if (school.isFilled) {
+      paint.color = greenColor
+      paint.isFakeBoldText = true
+      drawFitted(canvas, school.name.uppercase(INDONESIAN), width / 2f, y, contentWidth, 14f, paint)
 
-    y += 15f
-    paint.color = darkText
-    paint.textSize = 9f
-    paint.isFakeBoldText = true
-    canvas.drawText("UNIT PENDIDIKAN AL-QUR'AN & METODE IQRA TERPADU", width / 2f, y, paint)
+      if (school.unit.isNotBlank()) {
+        y += 15f
+        paint.color = darkText
+        drawFitted(canvas, school.unit, width / 2f, y, contentWidth, 9f, paint)
+      }
 
-    y += 12f
-    paint.color = secondaryText
-    paint.textSize = 8f
-    paint.isFakeBoldText = false
-    canvas.drawText("Jl. Pendidikan Islam No. 12, Kompleks Bina Insani • Telp: (021) 7890123", width / 2f, y, paint)
+      if (school.contactLine.isNotBlank()) {
+        y += 12f
+        paint.color = secondaryText
+        paint.isFakeBoldText = false
+        drawFitted(canvas, school.contactLine, width / 2f, y, contentWidth, 8f, paint)
+      }
+      y += 10f
+    }
 
-    y += 10f
     paint.color = greenColor
     paint.strokeWidth = 2f
     canvas.drawLine(40f, y, width - 40f, y, paint)
@@ -302,40 +309,42 @@ object PdfReportGenerator {
     paint.color = secondaryText
     paint.isFakeBoldText = false
 
-    val leftSigX = 140f
-    val rightSigX = width - 140f
-
-    canvas.drawText("Mengetahui,", leftSigX, sigY, paint)
-    paint.color = darkText
-    paint.isFakeBoldText = true
-    canvas.drawText("Kepala Sekolah", leftSigX, sigY + 12f, paint)
-
-    paint.color = secondaryText
-    paint.isFakeBoldText = false
-    canvas.drawText("${data.generatedAt.split("•").firstOrNull()?.trim() ?: "Jakarta"}", rightSigX, sigY, paint)
-    paint.color = darkText
-    paint.isFakeBoldText = true
-    canvas.drawText("Koordinator Tahsin & Qur'an", rightSigX, sigY + 12f, paint)
-
-    // Names
-    val nameY = sigY + 65f
-    canvas.drawText("Dr. H. M. Ridwan, M.Pd.", leftSigX, nameY, paint)
-    paint.color = secondaryText
-    paint.textSize = 7.5f
-    paint.isFakeBoldText = false
-    canvas.drawText("NIP. 197804152003121002", leftSigX, nameY + 10f, paint)
-
-    paint.color = darkText
-    paint.textSize = 8.5f
-    paint.isFakeBoldText = true
-    canvas.drawText("Ustadz Ahmad Fauzi, S.Pd.I", rightSigX, nameY, paint)
-    paint.color = secondaryText
-    paint.textSize = 7.5f
-    paint.isFakeBoldText = false
-    canvas.drawText("NIP. 198509122010011005", rightSigX, nameY + 10f, paint)
+    val date = data.generatedAt.split("•").first().trim()
+    drawSignature(canvas, 150f, sigY, "Mengetahui,", "Kepala Sekolah", data.school.principalName, data.school.principalId, paint)
+    drawSignature(
+      canvas, width - 150f, sigY, data.school.dateLine(date), "Koordinator Tahsin & Qur'an",
+      data.school.coordinatorName, data.school.coordinatorId, paint
+    )
 
     // Page 2 Footer
     drawFooter(canvas, 2, 2, width, height)
+  }
+
+  private fun drawSignature(
+    canvas: Canvas, x: Float, top: Float, opening: String, position: String, name: String, id: String, paint: Paint
+  ) {
+    val maxWidth = 210f
+    paint.textAlign = Paint.Align.CENTER
+    paint.color = Color.rgb(100, 116, 139)
+    paint.isFakeBoldText = false
+    drawFitted(canvas, opening, x, top, maxWidth, 8.5f, paint)
+    paint.color = Color.rgb(30, 41, 59)
+    paint.isFakeBoldText = true
+    drawFitted(canvas, position, x, top + 12f, maxWidth, 8.5f, paint)
+    drawFitted(canvas, name.ifBlank { SchoolProfile.BLANK_SIGNATURE }, x, top + 65f, maxWidth, 8.5f, paint)
+    if (name.isNotBlank() && id.isNotBlank()) {
+      paint.color = Color.rgb(100, 116, 139)
+      paint.isFakeBoldText = false
+      drawFitted(canvas, SchoolProfile.idLine(id), x, top + 75f, maxWidth, 7.5f, paint)
+    }
+  }
+
+  /** Mengecilkan huruf seperlunya supaya nama atau alamat yang panjang tidak keluar dari halaman. */
+  private fun drawFitted(canvas: Canvas, text: String, x: Float, y: Float, maxWidth: Float, size: Float, paint: Paint) {
+    paint.textSize = size
+    val measured = paint.measureText(text)
+    if (measured > maxWidth) paint.textSize = size * maxWidth / measured
+    canvas.drawText(text, x, y, paint)
   }
 
   private fun drawFooter(canvas: Canvas, page: Int, totalPages: Int, width: Int, height: Int) {

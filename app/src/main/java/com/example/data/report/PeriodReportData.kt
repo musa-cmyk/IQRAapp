@@ -1,5 +1,7 @@
 package com.example.data.report
 
+import com.example.model.SchoolProfile
+
 data class PeriodReportData(
   val periodId: String,
   val periodName: String,
@@ -24,7 +26,9 @@ data class PeriodReportData(
   // Student Progress
   val studentProgresses: List<StudentReportProgress> = emptyList(),
   // Stage distribution
-  val stageCounts: Map<String, Int> = emptyMap()
+  val stageCounts: Map<String, Int> = emptyMap(),
+  // Kop surat & tanda tangan, diisi admin
+  val school: SchoolProfile = SchoolProfile()
 ) {
   val totalAttendance: Int
     get() = attendanceHadir + attendanceIzin + attendanceSakit + attendanceAlpha

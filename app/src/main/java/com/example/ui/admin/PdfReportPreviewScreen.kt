@@ -36,6 +36,7 @@ fun PdfReportPreviewScreen(
   periodId: String,
   onBack: () -> Unit,
   viewModel: AdminReportViewModel = viewModel(),
+  schoolViewModel: SchoolProfileViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
   val context = LocalContext.current
@@ -52,8 +53,9 @@ fun PdfReportPreviewScreen(
     }
   }
 
-  val reportData = remember(uiState) {
-    uiState.toPeriodReportData(adminName = "Administrator IQRA")
+  val schoolState by schoolViewModel.uiState.collectAsState()
+  val reportData = remember(uiState, schoolState.profile) {
+    uiState.toPeriodReportData(adminName = "Administrator IQRA").copy(school = schoolState.profile)
   }
 
   var isGeneratingPdf by remember { mutableStateOf(false) }
@@ -109,6 +111,10 @@ fun PdfReportPreviewScreen(
         }
       }
 
+      item {
+        SchoolProfileCard(state = schoolState, onEdit = schoolViewModel::openEditor)
+      }
+
       // Success / Error Notice Banner
       if (exportMessage != null) {
         item {
@@ -151,33 +157,7 @@ fun PdfReportPreviewScreen(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
           ) {
-            // Kop Surat / Header
-            Column(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-              Text(
-                text = "SEKOLAH ISLAM TERPADU IQRA",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                color = IslamicGreenDark,
-                letterSpacing = 1.sp
-              )
-              Text(
-                text = "UNIT PENDIDIKAN AL-QUR'AN & METODE IQRA TERPADU",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-              )
-              Text(
-                text = "Jl. Pendidikan Islam No. 12, Kompleks Bina Insani • Telp: (021) 7890123",
-                fontSize = 10.sp,
-                color = TextSecondary
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              Divider(thickness = 2.dp, color = IslamicGreenDark)
-              Divider(thickness = 0.5.dp, color = IslamicGreenDark, modifier = Modifier.padding(top = 2.dp))
-            }
+            SchoolLetterhead(reportData.school)
 
             // Document Title & Metadata
             Column(
@@ -284,40 +264,14 @@ fun PdfReportPreviewScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Signature Block
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Mengetahui,", fontSize = 11.sp, color = TextSecondary)
-                Text("Kepala Sekolah", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(48.dp))
-                Text(
-                  "Dr. H. M. Ridwan, M.Pd.",
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-                )
-                Text("NIP. 197804152003121002", fontSize = 10.sp, color = TextMuted)
-              }
-
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(reportData.generatedAt.split("•").firstOrNull()?.trim() ?: "Jakarta", fontSize = 11.sp, color = TextSecondary)
-                Text("Koordinator Tahsin & Qur'an", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(48.dp))
-                Text(
-                  "Ustadz Ahmad Fauzi, S.Pd.I",
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-                )
-                Text("NIP. 198509122010011005", fontSize = 10.sp, color = TextMuted)
-              }
-            }
+            SchoolSignatures(reportData.school, reportData.generatedAt.split("•").first().trim())
           }
         }
       }
+    }
+
+    if (schoolState.isEditing) {
+      SchoolProfileDialog(state = schoolState, onDismiss = schoolViewModel::closeEditor, onSave = schoolViewModel::save)
     }
 
     // Sticky Bottom Actions: Generate, Share, Open PDF

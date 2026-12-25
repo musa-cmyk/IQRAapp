@@ -17,4 +17,6 @@ object FirestoreCollections {
   const val REPORT_CARDS = "reportCards"
   const val MATERIALS = "materials"
   const val AUDIT_LOGS = "auditLogs"
+  const val APP_CONFIG = "appConfig"
+  const val SCHOOL_DOCUMENT = "school"
 }
