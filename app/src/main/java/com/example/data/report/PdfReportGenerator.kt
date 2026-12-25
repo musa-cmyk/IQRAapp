@@ -258,7 +258,7 @@ object PdfReportGenerator {
       rows = rows.map {
         listOf(
           it.studentName, "${it.className} • ${it.groupName}", it.latestStage, "${it.totalSetoran}x",
-          "${it.attendancePercentage}%", it.reportCardStatus ?: "BELUM"
+          it.attendanceText, it.reportCardStatus ?: "BELUM"
         )
       }
     )

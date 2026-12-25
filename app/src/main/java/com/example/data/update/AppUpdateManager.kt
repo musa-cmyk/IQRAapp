@@ -117,13 +117,16 @@ class AppUpdateManager(context: Context) {
   fun installPermissionIntent(): Intent =
     Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
 
-  /** Membuka layar pemasangan bawaan Android. */
+  /**
+   * Membuka layar pemasangan bawaan Android. NEW_TASK memisahkannya dari jendela IQRAapp; tanpa itu tombol
+   * "Buka" setelah selesai hanya memunculkan jendela pemasang yang sama, sehingga aplikasi tidak terbuka.
+   */
   fun launchInstaller(activityContext: Context, apk: File) {
     val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", apk)
     activityContext.startActivity(
       Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, "application/vnd.android.package-archive")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     )
   }
 
