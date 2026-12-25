@@ -8,9 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
@@ -18,8 +16,7 @@ import com.example.model.SchoolProfile
 import com.example.model.firestore.StudentAssignmentDocument
 import com.example.model.firestore.StudentDocument
 import com.example.ui.admin.SchoolLetterhead
-import com.example.ui.admin.SchoolProfileDialog
-import com.example.ui.admin.SchoolProfileUiState
+import com.example.ui.admin.SchoolProfileViewModel
 import com.example.ui.admin.SchoolSignatures
 import com.example.ui.teacher.DerivedProgress
 import com.example.ui.teacher.GroupStudentItem
@@ -31,6 +28,7 @@ import com.google.firebase.FirebaseOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -85,11 +83,13 @@ class IdentitasSekolahTest {
   }
 
   @Test
-  fun `formulir mengirim isian admin`() {
-    var tersimpan: SchoolProfile? = null
-    rule.setContent { MyApplicationTheme { SchoolProfileDialog(SchoolProfileUiState(isLoaded = true, profile = SchoolProfile(name = "Sekolah Contoh")), {}, { tersimpan = it }) } }
-    rule.onNodeWithTag("btn_save_school").assertIsDisplayed().performClick()
-    assertEquals("Sekolah Contoh", tersimpan?.name)
+  fun `nama sekolah wajib diisi sebelum disimpan`() {
+    val vm = SchoolProfileViewModel()
+    vm.openEditor()
+    vm.save(SchoolProfile(name = "   ", address = "Jalan Contoh"))
+    assertEquals("Nama sekolah wajib diisi.", vm.uiState.value.errorMessage)
+    assertTrue(vm.uiState.value.isEditing)
+    assertFalse(vm.uiState.value.isSaving)
   }
 
   @Test
