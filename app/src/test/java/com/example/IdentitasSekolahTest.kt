@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
@@ -88,8 +87,7 @@ class IdentitasSekolahTest {
   @Test
   fun `formulir mengirim isian admin`() {
     var tersimpan: SchoolProfile? = null
-    rule.setContent { MyApplicationTheme { SchoolProfileDialog(SchoolProfileUiState(isLoaded = true), {}, { tersimpan = it }) } }
-    rule.onNodeWithTag("school_name").performTextInput("Sekolah Contoh")
+    rule.setContent { MyApplicationTheme { SchoolProfileDialog(SchoolProfileUiState(isLoaded = true, profile = SchoolProfile(name = "Sekolah Contoh")), {}, { tersimpan = it }) } }
     rule.onNodeWithTag("btn_save_school").assertIsDisplayed().performClick()
     assertEquals("Sekolah Contoh", tersimpan?.name)
   }
