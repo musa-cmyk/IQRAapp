@@ -1,0 +1,17 @@
+sebelum: versionCode=9 minSdk=24 targetSdk=36 versionName=1.7
+ketuk 'Info aplikasi, ada pembaruan' -> 288 52
+ketuk 'Perbarui sekarang' -> 212 488
+ketuk 'Allow from this source' -> 129 418
+ketuk 'Update|Install' -> 257 395
+sesudah: versionCode=10 minSdk=24 targetSdk=36 versionName=1.8
+ketuk 'Open' -> 260 405
+setelah-Open: proses= fokus=mCurrentFocus=Window{784e7a0 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=10ms (0ms mobile, 0ms wifi, 10ms not connected)
+dari-ikon: proses=6242 fokus=mCurrentFocus=Window{64082e u0 com.musa.iqraapp/com.example.MainActivity}
+content-desc="Info aplikasi"
+ketuk 'Info aplikasi' -> 288 52
+text="1.8"
+text="Aplikasi Anda sudah versi terbaru."
+baris crash: 30
