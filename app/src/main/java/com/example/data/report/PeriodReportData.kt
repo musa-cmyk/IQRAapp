@@ -54,6 +54,9 @@ data class StudentReportProgress(
   val latestStage: String,
   val latestResult: String?,
   val totalSetoran: Int,
-  val attendancePercentage: Int,
+  /** null bila siswa belum punya catatan sama sekali. */
+  val attendancePercentage: Int?,
   val reportCardStatus: String?
-)
+) {
+  val attendanceText: String get() = attendancePercentage?.let { "$it%" } ?: "-"
+}

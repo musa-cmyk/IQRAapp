@@ -36,4 +36,12 @@ class HalamanLaporanTest {
     assertEquals(2, ReportPages.of(data(3, 28)).total)
     assertEquals(3, ReportPages.of(data(3, 43)).total)
   }
+
+  @Test
+  fun `kehadiran siswa tanpa catatan ditulis strip, bukan persen`() {
+    fun siswa(persen: Int?) = StudentReportProgress("s", "Siswa", "1A", "K", "-", null, 0, persen, null)
+    assertEquals("-", siswa(null).attendanceText)
+    assertEquals("0%", siswa(0).attendanceText)
+    assertEquals("92%", siswa(92).attendanceText)
+  }
 }

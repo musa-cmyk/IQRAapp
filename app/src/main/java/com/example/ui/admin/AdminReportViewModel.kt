@@ -252,7 +252,7 @@ class AdminReportViewModel(
       val sRecords = recordsByStudent[assignment.studentId] ?: emptyList()
       val totalSetoran = sRecords.size
       val hadirCount = sRecords.count { it.attendance.equals("HADIR", ignoreCase = true) }
-      val attRate = if (totalSetoran > 0) (hadirCount * 100) / totalSetoran else 100
+      val attRate = if (totalSetoran > 0) (hadirCount * 100) / totalSetoran else null
 
       val latestRec = sRecords.maxByOrNull { it.recordedAt?.seconds ?: 0L }
       val latestStage = if (latestRec != null) {

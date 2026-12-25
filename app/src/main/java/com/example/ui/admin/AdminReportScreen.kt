@@ -334,7 +334,7 @@ fun AdminReportScreen(
 
                 Column(horizontalAlignment = Alignment.End) {
                   Text(
-                    text = "Kehadiran: ${student.attendancePercentage}%",
+                    text = "Kehadiran: ${student.attendanceText}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = StatusHadir
