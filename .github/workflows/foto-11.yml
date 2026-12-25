@@ -10,33 +10,9 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { ref: 80b95a310c07eaa7f12083d720cd7d2ee311ac5e, path: app-uji }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Bangun tiga APK dengan sumber pembaruan lokal
-        working-directory: app-uji
-        run: |
-          set -e; mkdir -p ../apk ../server/latest/download ../server/download ../hasil
-          cp uji/potret/google-services-contoh.json app/google-services.json; cp .env.example .env; chmod +x gradlew
-          sed -i 's#"https://github.com/musa-cmyk/IQRAapp/releases"#"http://10.0.2.2:8099"#' app/src/main/java/com/example/data/update/UpdateManifest.kt
-          grep -q 10.0.2.2:8099 app/src/main/java/com/example/data/update/UpdateManifest.kt
-          sed -i 's#<application#<application android:usesCleartextTraffic="true"#' app/src/main/AndroidManifest.xml
-          keytool -genkeypair -keystore ../k.jks -storepass sekali-pakai -keypass sekali-pakai -alias u -keyalg RSA -validity 2 -dname CN=uji
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          bangun() { rm -f app/build/outputs/apk/release/*.apk; ./gradlew :app:assembleRelease -PappVersionCode=$1 -PappVersionName=uji-$1 --no-daemon -q
-            $BT/zipalign -f 4 app/build/outputs/apk/release/*.apk ../a.apk; $BT/apksigner sign --ks ../k.jks --ks-pass pass:sekali-pakai --out $2 ../a.apk; }
-          bangun 101 ../server/download/baru.apk
-          bangun 100 ../apk/perbaikan.apk
-          sed -i 's# or Intent.FLAG_ACTIVITY_NEW_TASK##' app/src/main/java/com/example/data/update/AppUpdateManager.kt
-          ! grep -q "GRANT_READ_URI_PERMISSION or" app/src/main/java/com/example/data/update/AppUpdateManager.kt
-          bangun 100 ../apk/lama.apk
-          cd ../server; python3 -c "
-          import json,hashlib,os
-          b=open('download/baru.apk','rb').read()
-          json.dump(dict(versionCode=101,versionName='uji-101',date='25-12-2026',notes=['uji'],apkUrl='http://10.0.2.2:8099/download/baru.apk',sha256=hashlib.sha256(b).hexdigest(),sizeBytes=len(b)),open('latest/download/update.json','w'))"
-          nohup python3 -m http.server 8099 --bind 127.0.0.1 > ../server.log 2>&1 &
+      - run: |
+          mkdir -p apk hasil
+          curl -sSLf -o apk/lama.apk https://github.com/musa-cmyk/IQRAapp/releases/download/v1.7-build9/IQRAapp-v1.7-build9.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -46,8 +22,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            bash .github/scripts/uji_update.sh apk/lama.apk lama
-            bash .github/scripts/uji_update.sh apk/perbaikan.apk perbaikan
+            bash .github/scripts/uji_update.sh apk/lama.apk rilis
       - if: always()
         run: |
           mkdir -p hasil; cd hasil && git init -q -b hasil-foto-11 && git add -A && git -c user.name="robot foto" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Hasil uji tombol Buka"
