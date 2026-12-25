@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Mengisi server Firebase tiruan dengan data karangan untuk gambar README. Tidak ada orang, sekolah, atau akun asli."""
-import datetime as dt, json, random, urllib.request
+import datetime as dt, json, os, random, urllib.request
 
 PROYEK = "demo-iqraapp"
 SANDI = "contoh-potret"
@@ -93,6 +93,16 @@ for kid, nama_k, guru, kelas, siswa in KELOMPOK:
                 groupNameSnapshot=nama_k, teacherNameSnapshot=GURU[guru], attendanceHadir=hitung["HADIR"], attendanceIzin=hitung["IZIN"], attendanceSakit=hitung["SAKIT"],
                 attendanceAlpha=0, makhraj="A", panjangPendek="B", kelancaranBaca="A", kefasihan="B", catatanGuru="Bacaan semakin lancar.",
                 status="FINAL" if urut < 3 else "DRAFT", createdAt=now, updatedAt=now)
+
+# Khusus menguji laporan panjang (isian "beban" di workflow): siswa dan guru tambahan tanpa setoran.
+for i in range(1, int(os.environ.get("BEBAN") or 0) + 1):
+    if i % 3 == 1:
+        guru, kid = f"gx{i}", f"kx{i}"
+        akun(guru, f"Guru Tambahan {i:03d}", f"{guru}@contoh.id")
+        dok("groups", kid, id=kid, periodId=P, name=f"Kelompok Tambahan {i:03d}", primaryTeacherId=guru, status="ACTIVE", createdBy=guru, createdAt=now, updatedAt=now)
+    sid = f"x{i:03d}"
+    dok("students", sid, id=sid, name=f"Siswa Tambahan {i:03d}", className="4C", status="ACTIVE", studentNumber=f"X-{i:03d}", createdAt=now, updatedAt=now)
+    dok("studentAssignments", f"{P}_{sid}", id=f"{P}_{sid}", periodId=P, studentId=sid, groupId=kid, primaryTeacherId=guru, status="ACTIVE", assignedAt=now, updatedAt=now)
 
 MATERI = [("Pedoman Penilaian Setoran", "Cara menentukan hasil Lanjut atau Ulang.", "Pedoman Guru", "PDF"),
           ("Latihan Panjang Pendek", "Latihan singkat untuk pembuka kelas.", "Latihan", "PDF"),

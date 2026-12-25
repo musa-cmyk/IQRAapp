@@ -5,6 +5,10 @@ name: Potret layar untuk README
 # Hasilnya ada di artifact "potret"; gambar yang dipilih disimpan di docs/gambar. Tidak menerbitkan versi baru.
 on:
   workflow_dispatch:
+    inputs:
+      beban:
+        description: "Siswa tambahan untuk menguji laporan panjang (0 untuk gambar README)"
+        default: "0"
   push:
     branches: [ "potret/**" ]
     paths: [ "uji/potret/**", ".github/workflows/potret.yml" ]
@@ -40,6 +44,8 @@ jobs:
           $BT/zipalign -f 4 app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/a.apk"
           $BT/apksigner sign --ks "$RUNNER_TEMP/k.jks" --ks-pass pass:sekali-pakai --out "$RUNNER_TEMP/potret.apk" "$RUNNER_TEMP/a.apk"
       - name: Server Firebase tiruan dan data karangan
+        env:
+          BEBAN: ${{ inputs.beban }}
         run: |
           python3 -c "import json;c=json.load(open('firebase.json'));c['emulators']['auth']={'port':9099};json.dump(c,open('firebase-potret.json','w'))"
           npm ci --prefix firestore-tests --silent

@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.license.LicenseStatus
 import com.example.data.report.PdfReportGenerator
-import com.example.data.report.PeriodReportData
+import com.example.data.report.ReportPages
 import com.example.ui.components.ProgressStageBreakdown
 import com.example.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +57,8 @@ fun PdfReportPreviewScreen(
   val reportData = remember(uiState, schoolState.profile) {
     uiState.toPeriodReportData(adminName = "Administrator IQRA").copy(school = schoolState.profile)
   }
+
+  val pages = remember(reportData) { ReportPages.of(reportData) }
 
   var isGeneratingPdf by remember { mutableStateOf(false) }
   var generatedPdfFile by remember { mutableStateOf<File?>(null) }
@@ -102,7 +104,7 @@ fun PdfReportPreviewScreen(
             border = BorderStroke(1.dp, BorderSubtle)
           ) {
             Text(
-              text = "Halaman 1 / 2",
+              text = "${pages.total} halaman",
               fontSize = 11.sp,
               fontWeight = FontWeight.Medium,
               modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -245,22 +247,30 @@ fun PdfReportPreviewScreen(
               Text("Belum ada aktivitas guru pada periode ini.", fontSize = 11.sp, color = TextMuted)
             } else {
               Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                reportData.teacherActivities.take(5).forEach { t ->
-                  Row(
+                reportData.teacherActivities.forEach { t ->
+                  Column(
                     modifier = Modifier
                       .fillMaxWidth()
                       .background(Color(0xFFF8FAFC), RoundedCornerShape(4.dp))
-                      .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                      .padding(horizontal = 8.dp, vertical = 6.dp)
+                      .testTag("pdf_teacher_row")
                   ) {
                     Text(t.teacherName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Kelompok: ${t.groupNames.joinToString(", ").take(16).ifEmpty { "-" }}", fontSize = 11.sp, color = TextSecondary)
-                    Text("${t.totalSetoran} setoran", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = IslamicGreenDark)
-                    Text("${t.activeTeachingDays} hari", fontSize = 11.sp, color = TextMuted)
+                    Text(
+                      "${t.groupNames.joinToString(", ").ifEmpty { "Belum ada kelompok" }} • ${t.totalSetoran} setoran • ${t.activeTeachingDays} hari",
+                      fontSize = 11.sp,
+                      color = TextSecondary
+                    )
                   }
                 }
               }
             }
+
+            Text(
+              text = "Daftar ${reportData.studentProgresses.size} siswa dicetak lengkap di dalam PDF.",
+              fontSize = 11.sp,
+              color = TextSecondary
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
