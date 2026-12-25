@@ -185,6 +185,49 @@ describe("Lisensi (appConfig/license)", () => {
   });
 });
 
+describe("Identitas sekolah (appConfig/school)", () => {
+  const school = (uid, overrides = {}) => ({
+    name: "Sekolah Contoh",
+    unit: "",
+    address: "Jalan Contoh 1",
+    phone: "",
+    city: "Kota Contoh",
+    principalName: "Kepala Contoh",
+    principalId: "",
+    coordinatorName: "",
+    coordinatorId: "",
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+
+  it("admin aktif bisa membuat dan mengubah", async () => {
+    await assertSucceeds(setDoc(doc(db("admin"), "appConfig/school"), school("admin")));
+    await assertSucceeds(setDoc(doc(db("admin"), "appConfig/school"), school("admin", { name: "Sekolah Baru" })));
+  });
+
+  it("guru hanya bisa membaca", async () => {
+    await assertFails(setDoc(doc(db("t1"), "appConfig/school"), school("t1")));
+    await assertSucceeds(getDoc(doc(db("t1"), "appConfig/school")));
+  });
+
+  it("isi yang tidak sah ditolak", async () => {
+    for (const salah of [{ name: "" }, { name: "x".repeat(121) }, { address: 5 }, { status: "ACTIVE" }, { updatedBy: "t1" }]) {
+      await assertFails(setDoc(doc(db("admin"), "appConfig/school"), school("admin", salah)));
+    }
+  });
+
+  it("dokumen appConfig lain tetap tertutup untuk admin", async () => {
+    await assertFails(setDoc(doc(db("admin"), "appConfig/license"), school("admin")));
+    await assertFails(setDoc(doc(db("admin"), "appConfig/lain"), school("admin")));
+  });
+
+  it("ditolak saat lisensi ditangguhkan", async () => {
+    await seed("appConfig/license", { status: "SUSPENDED" });
+    await assertFails(setDoc(doc(db("admin"), "appConfig/school"), school("admin")));
+  });
+});
+
 describe("Pendaftaran & profil guru", () => {
   const registration = (overrides = {}) => ({
     uid: "new1",

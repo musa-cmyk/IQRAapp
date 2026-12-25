@@ -84,8 +84,23 @@ def laporan():
     x, y = wait("Periode"); shell(f"input swipe 950 {y} 150 {y} 500"); time.sleep(2)
     tap("Laporan", jeda=8); shot("admin-laporan")
 
+def cetak_pdf():
+    """Mengisi identitas sekolah lewat aplikasi, lalu mencetak PDF sungguhan ke folder hasil."""
+    tap("Cetak PDF", jeda=5); shot("pdf-kosong")
+    tap("Isi sekarang", jeda=3); shot("identitas")
+    for label, isi in (("Nama sekolah", "Sekolah%sContoh"), ("Alamat", "Jalan%sContoh%sNomor%s1"), ("Telepon", "0800-0000-0000"),
+                       ("Kota untuk tanggal tanda tangan", "Kota%sContoh"), ("Nama kepala sekolah", "Kepala%sContoh"), ("NIP atau NIY kepala sekolah", "NIY.%s0001")):
+        if not find(label): swipe(1500, 1000)
+        tap(label, jeda=1); shell(f"input text '{isi}'"); time.sleep(1)
+    shot("identitas-terisi"); tap("Simpan", jeda=6); shot("pdf-terisi")
+    swipe(1800, 500); swipe(1800, 500); shot("pdf-terisi-2")
+    tap("Cetak & Bagikan PDF|Cetak &amp; Bagikan PDF", jeda=8)
+    berkas = shell(f"ls /data/data/{PKG}/cache/reports/*.pdf").split()
+    if not berkas: raise LookupError("PDF tidak terbentuk")
+    sh("pull", berkas[0], f"{OUT}/laporan.pdf"); print("pdf", berkas[0])
+
 gagal = []
-for langkah in (setoran, siswa, materi, admin, laporan):
+for langkah in (setoran, siswa, materi, admin, laporan, cetak_pdf):
     try: langkah()
     except LookupError as e: gagal.append(f"{langkah.__name__}: {e}")
 if gagal: sys.exit("\n".join(gagal))

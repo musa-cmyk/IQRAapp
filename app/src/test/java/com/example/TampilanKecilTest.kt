@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.UserProfile
 import com.example.model.firestore.GroupDocument
@@ -47,6 +49,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.Timestamp
 import java.util.Date
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -96,6 +99,8 @@ class TampilanKecilTest {
   private fun <T> gambar(nama: String, skala: Float, vm: Any, state: T, layar: @Composable () -> Unit) {
     tampil(skala, layar)
     rule.waitForIdle()
+    // Pengamat Firestore dihentikan dulu supaya data karangan tidak tertimpa di tengah tes.
+    (vm as ViewModel).viewModelScope.cancel()
     isi(vm, state)
     rule.waitForIdle()
     rule.onRoot().captureRoboImage(filePath = "build/foto/$nama.png")

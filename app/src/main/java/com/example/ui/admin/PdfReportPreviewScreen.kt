@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.license.LicenseStatus
 import com.example.data.report.PdfReportGenerator
-import com.example.data.report.PeriodReportData
+import com.example.data.report.ReportPages
 import com.example.ui.components.ProgressStageBreakdown
 import com.example.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +36,7 @@ fun PdfReportPreviewScreen(
   periodId: String,
   onBack: () -> Unit,
   viewModel: AdminReportViewModel = viewModel(),
+  schoolViewModel: SchoolProfileViewModel = viewModel(),
   modifier: Modifier = Modifier
 ) {
   val context = LocalContext.current
@@ -52,9 +53,12 @@ fun PdfReportPreviewScreen(
     }
   }
 
-  val reportData = remember(uiState) {
-    uiState.toPeriodReportData(adminName = "Administrator IQRA")
+  val schoolState by schoolViewModel.uiState.collectAsState()
+  val reportData = remember(uiState, schoolState.profile) {
+    uiState.toPeriodReportData(adminName = "Administrator IQRA").copy(school = schoolState.profile)
   }
+
+  val pages = remember(reportData) { ReportPages.of(reportData) }
 
   var isGeneratingPdf by remember { mutableStateOf(false) }
   var generatedPdfFile by remember { mutableStateOf<File?>(null) }
@@ -100,13 +104,17 @@ fun PdfReportPreviewScreen(
             border = BorderStroke(1.dp, BorderSubtle)
           ) {
             Text(
-              text = "Halaman 1 / 2",
+              text = "${pages.total} halaman",
               fontSize = 11.sp,
               fontWeight = FontWeight.Medium,
               modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
           }
         }
+      }
+
+      item {
+        SchoolProfileCard(state = schoolState, onEdit = schoolViewModel::openEditor)
       }
 
       // Success / Error Notice Banner
@@ -151,33 +159,7 @@ fun PdfReportPreviewScreen(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
           ) {
-            // Kop Surat / Header
-            Column(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-              Text(
-                text = "SEKOLAH ISLAM TERPADU IQRA",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                color = IslamicGreenDark,
-                letterSpacing = 1.sp
-              )
-              Text(
-                text = "UNIT PENDIDIKAN AL-QUR'AN & METODE IQRA TERPADU",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-              )
-              Text(
-                text = "Jl. Pendidikan Islam No. 12, Kompleks Bina Insani • Telp: (021) 7890123",
-                fontSize = 10.sp,
-                color = TextSecondary
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              Divider(thickness = 2.dp, color = IslamicGreenDark)
-              Divider(thickness = 0.5.dp, color = IslamicGreenDark, modifier = Modifier.padding(top = 2.dp))
-            }
+            SchoolLetterhead(reportData.school)
 
             // Document Title & Metadata
             Column(
@@ -265,59 +247,41 @@ fun PdfReportPreviewScreen(
               Text("Belum ada aktivitas guru pada periode ini.", fontSize = 11.sp, color = TextMuted)
             } else {
               Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                reportData.teacherActivities.take(5).forEach { t ->
-                  Row(
+                reportData.teacherActivities.forEach { t ->
+                  Column(
                     modifier = Modifier
                       .fillMaxWidth()
                       .background(Color(0xFFF8FAFC), RoundedCornerShape(4.dp))
-                      .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                      .padding(horizontal = 8.dp, vertical = 6.dp)
+                      .testTag("pdf_teacher_row")
                   ) {
                     Text(t.teacherName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Kelompok: ${t.groupNames.joinToString(", ").take(16).ifEmpty { "-" }}", fontSize = 11.sp, color = TextSecondary)
-                    Text("${t.totalSetoran} setoran", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = IslamicGreenDark)
-                    Text("${t.activeTeachingDays} hari", fontSize = 11.sp, color = TextMuted)
+                    Text(
+                      "${t.groupNames.joinToString(", ").ifEmpty { "Belum ada kelompok" }} • ${t.totalSetoran} setoran • ${t.activeTeachingDays} hari",
+                      fontSize = 11.sp,
+                      color = TextSecondary
+                    )
                   }
                 }
               }
             }
 
+            Text(
+              text = "Daftar ${reportData.studentProgresses.size} siswa dicetak lengkap di dalam PDF.",
+              fontSize = 11.sp,
+              color = TextSecondary
+            )
+
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Signature Block
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Mengetahui,", fontSize = 11.sp, color = TextSecondary)
-                Text("Kepala Sekolah", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(48.dp))
-                Text(
-                  "Dr. H. M. Ridwan, M.Pd.",
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-                )
-                Text("NIP. 197804152003121002", fontSize = 10.sp, color = TextMuted)
-              }
-
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(reportData.generatedAt.split("•").firstOrNull()?.trim() ?: "Jakarta", fontSize = 11.sp, color = TextSecondary)
-                Text("Koordinator Tahsin & Qur'an", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(48.dp))
-                Text(
-                  "Ustadz Ahmad Fauzi, S.Pd.I",
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-                )
-                Text("NIP. 198509122010011005", fontSize = 10.sp, color = TextMuted)
-              }
-            }
+            SchoolSignatures(reportData.school, reportData.generatedAt.split("•").first().trim())
           }
         }
       }
+    }
+
+    if (schoolState.isEditing) {
+      SchoolProfileDialog(state = schoolState, onDismiss = schoolViewModel::closeEditor, onSave = schoolViewModel::save)
     }
 
     // Sticky Bottom Actions: Generate, Share, Open PDF

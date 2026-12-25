@@ -93,6 +93,23 @@ service cloud.firestore {
         isOptionalIntInRange(d, 'quranPage', 0, 700);
     }
 
+    // Identitas sekolah untuk kop surat dan tanda tangan laporan (appConfig/school).
+    function isValidSchoolProfile(d) {
+      return d.keys().hasOnly(['name', 'unit', 'address', 'phone', 'city', 'principalName', 'principalId',
+          'coordinatorName', 'coordinatorId', 'updatedBy', 'updatedAt']) &&
+        d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
+        isOptionalString(d, 'unit', 120) &&
+        isOptionalString(d, 'address', 200) &&
+        isOptionalString(d, 'phone', 60) &&
+        isOptionalString(d, 'city', 60) &&
+        isOptionalString(d, 'principalName', 120) &&
+        isOptionalString(d, 'principalId', 60) &&
+        isOptionalString(d, 'coordinatorName', 120) &&
+        isOptionalString(d, 'coordinatorId', 60) &&
+        d.updatedBy == request.auth.uid &&
+        d.updatedAt == request.time;
+    }
+
     function isGrade(d, key) {
       return d.get(key, 'A') in ['A', 'B', 'C', 'D'];
     }
@@ -158,11 +175,16 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 1b. APP CONFIG (lisensi) — baca saja dari aplikasi; tulis hanya oleh developer
+    // 1b. APP CONFIG — baca saja dari aplikasi; lisensi hanya ditulis developer.
+    // Satu-satunya yang boleh ditulis aplikasi adalah appConfig/school, oleh admin aktif.
     // =========================================================================
     match /appConfig/{configId} {
       allow read: if isAuthenticated();
-      allow write: if false;
+      allow create, update: if configId == 'school' &&
+        isActiveAdmin() &&
+        licenseAllowsWrite() &&
+        isValidSchoolProfile(request.resource.data);
+      allow delete: if false;
     }
 
     // =========================================================================

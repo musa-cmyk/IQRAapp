@@ -50,6 +50,7 @@ Admin melihat jumlah guru, siswa, setoran, dan rapor, lalu mencetak laporan satu
 | Menyetujui akun guru | Tidak | Ada |
 | Menetapkan guru pengganti | Tidak | Ada |
 | Laporan satu periode dan cetak PDF | Tidak | Ada |
+| Mengisi kop surat dan tanda tangan laporan | Tidak | Ada |
 | Catatan perubahan data | Tidak | Ada |
 | Simpan login dan lupa kata sandi | Ada | Ada |
 | Pembaruan dari dalam aplikasi | Ada | Ada |
